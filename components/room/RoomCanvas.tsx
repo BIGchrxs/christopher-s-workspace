@@ -10,8 +10,8 @@ import { NIMBRIAL_MARK } from "@/lib/pixel/nimbrial";
 import { toggleLight } from "@/lib/light";
 
 // What each object in the room is and what clicking it does
-export const OBJECTS: Record<number, { name: string; hint: string; app?: AppId; act?: "light" | "petals" }> = {
-  [OBJ.COMPUTER]: { name: "Computer and Attack Shark keyboard", hint: "Click to boot ChrisOS", app: "readme" },
+export const OBJECTS: Record<number, { name: string; hint: string; app?: AppId; act?: "computer" | "light" | "petals" }> = {
+  [OBJ.COMPUTER]: { name: "Computer and Attack Shark keyboard", hint: "Click to boot ChrisOS", act: "computer" },
   [OBJ.LAMP]: { name: "Lamp", hint: "Switch between light and dark", act: "light" },
   [OBJ.BONSAI]: { name: "Sakura bonsai", hint: "Give it a shake", act: "petals" },
   [OBJ.PEGBOARD]: { name: "Tool wall", hint: "My stack", app: "stack" },
@@ -29,7 +29,8 @@ export const OBJECTS: Record<number, { name: string; hint: string; app?: AppId; 
 export function activate(id: number) {
   const o = OBJECTS[id];
   if (!o) return;
-  if (o.act === "light") toggleLight();
+  if (o.act === "computer") bootComputer();
+  else if (o.act === "light") toggleLight();
   else if (o.act === "petals") {
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) burstPetals(70);
   }

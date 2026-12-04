@@ -11,6 +11,24 @@ import { Readme, Projects, Project, Ida, Stack, About, Timeline, Contact, Intere
 
 type Win = { key: string; app: AppId; data?: number; x: number; y: number; z: number };
 
+const WINDOW_MARGIN = 8;
+const WINDOW_BOTTOM = 12;
+
+function desktopSize() {
+  return {
+    width: document.documentElement.clientWidth,
+    height: Math.floor(window.visualViewport?.height ?? window.innerHeight),
+  };
+}
+
+function windowPosition(x: number, y: number, width: number, desktopWidth: number, desktopHeight: number) {
+  const minimumVisible = Math.min(180, desktopHeight * 0.6);
+  return {
+    x: Math.max(WINDOW_MARGIN, Math.min(x, desktopWidth - width - WINDOW_MARGIN)),
+    y: Math.max(WINDOW_MARGIN, Math.min(y, desktopHeight - minimumVisible - WINDOW_BOTTOM)),
+  };
+}
+
 const META: Record<AppId, { title: string; icon: IconName; w: number }> = {
   "flappy-pip": { title: "FLAPPY PIP", icon: "ghost", w: 456 },
   interests: { title: "HOBBIES & INTERESTS", icon: "card", w: 380 },
@@ -106,7 +124,21 @@ export default function OS() {
   const [clock, setClock] = useState("");
   const z = useRef(10);
   const root = useRef<HTMLDivElement>(null);
-  const narrow = typeof window !== "undefined" && innerWidth < 760;
+  const [viewport, setViewport] = useState(desktopSize);
+  const narrow = viewport.width <= 760;
+  const desktop = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ key: string; pointer: number; offsetX: number; offsetY: number } | null>(null);
+  const desktopHeight = viewport.height - (narrow ? 46 : 35);
+
+  useEffect(() => {
+    const resize = () => setViewport(desktopSize());
+    window.addEventListener("resize", resize);
+    window.visualViewport?.addEventListener("resize", resize);
+    return () => {
+      window.removeEventListener("resize", resize);
+      window.visualViewport?.removeEventListener("resize", resize);
+    };
+  }, []);
 
   // Opens an app window, or focuses it if it is already open
   const open = useCallback((app: AppId, data?: number) => {
@@ -116,14 +148,19 @@ export default function OS() {
       const found = ws.find((w) => w.key === key);
       if (found) return ws.map((w) => (w.key === key ? { ...w, data, z: nextZ } : w));
       const n = ws.length;
-      const vw = innerWidth;
-      const vh = innerHeight;
-      const w = Math.min(META[app].w, vw - 24);
-      const x = narrow ? 12 : Math.min(vw - w - 20, 150 + n * 34);
-      const y = narrow ? Math.min(vh * 0.3, 230) + n * 8 : Math.min(vh - 220, 56 + n * 30);
+      const current = desktopSize();
+      const compact = current.width <= 760;
+      const width = Math.min(META[app].w, current.width - (compact ? 32 : 16));
+      const { x, y } = windowPosition(
+        compact ? 8 + Math.min(n, 2) * 4 : 150 + n * 34,
+        compact ? 8 + Math.min(n, 3) * 10 : 52 + n * 30,
+        width,
+        current.width,
+        current.height - (compact ? 46 : 35),
+      );
       return [...ws, { key, app, data, x, y, z: nextZ }];
     });
-  }, [narrow]);
+  }, []);
   //-----------//
 
   // Closes a window by key
@@ -150,13 +187,11 @@ export default function OS() {
     timers.push(
       window.setTimeout(() => {
         setPhase("desk");
-        open("readme");
-        if (boot && boot !== "readme") open(boot);
+        if (boot) open(boot);
       }, 140 + BIOS.length * 170 + 300)
     );
     return () => timers.forEach(clearTimeout);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [boot, open]);
 
   // Menu bar clock
   useEffect(() => {
@@ -181,30 +216,34 @@ export default function OS() {
     return () => removeEventListener("keydown", key);
   }, [close, shutdown, wins]);
 
-  // Drags a window by its title bar
-  const startDrag = (e: React.PointerEvent, key: string) => {
-    if (narrow) return;
-    const target = e.currentTarget as HTMLElement;
-    target.setPointerCapture(e.pointerId);
-    const w = wins.find((x) => x.key === key)!;
-    const ox = e.clientX - w.x;
-    const oy = e.clientY - w.y;
-    z.current += 1;
-    const zz = z.current;
-    setWins((ws) => ws.map((x) => (x.key === key ? { ...x, z: zz } : x)));
-    const move = (ev: PointerEvent) => {
-      const nx = Math.max(-200, Math.min(innerWidth - 80, ev.clientX - ox));
-      const ny = Math.max(30, Math.min(innerHeight - 40, ev.clientY - oy));
-      setWins((ws) => ws.map((x) => (x.key === key ? { ...x, x: nx, y: ny } : x)));
+  // The title bar captures mouse, touch and pen until the pointer is released.
+  const startDrag = (event: React.PointerEvent<HTMLElement>, key: string, x: number, y: number) => {
+    const bounds = desktop.current?.getBoundingClientRect();
+    if (!bounds || !event.isPrimary || event.button !== 0) return;
+    drag.current = {
+      key,
+      pointer: event.pointerId,
+      offsetX: event.clientX - bounds.left - x,
+      offsetY: event.clientY - bounds.top - y,
     };
-    const up = () => {
-      target.removeEventListener("pointermove", move);
-      target.removeEventListener("pointerup", up);
-    };
-    target.addEventListener("pointermove", move);
-    target.addEventListener("pointerup", up);
+    event.currentTarget.setPointerCapture(event.pointerId);
   };
-  //-----------//
+
+  const placeWindow = (key: string, x: number, y: number, width: number) => {
+    const position = windowPosition(x, y, width, viewport.width, desktopHeight);
+    setWins((ws) => ws.map((w) => w.key === key ? { ...w, ...position } : w));
+  };
+
+  const moveDrag = (event: React.PointerEvent<HTMLElement>, width: number) => {
+    const active = drag.current;
+    const bounds = desktop.current?.getBoundingClientRect();
+    if (!active || active.pointer !== event.pointerId || !bounds) return;
+    placeWindow(active.key, event.clientX - bounds.left - active.offsetX, event.clientY - bounds.top - active.offsetY, width);
+  };
+
+  const endDrag = (event: React.PointerEvent<HTMLElement>) => {
+    if (drag.current?.pointer === event.pointerId) drag.current = null;
+  };
 
   const focus = (key: string) => {
     z.current += 1;
@@ -220,7 +259,7 @@ export default function OS() {
   );
 
   return (
-    <div className="os" ref={root}>
+    <div className="os" ref={root} style={{ height: viewport.height }}>
       {phase === "bios" && (
         <div className="bios">
           {BIOS.slice(0, bios).map((l) => (
@@ -262,20 +301,23 @@ export default function OS() {
             )}
           </header>
 
-          <div className="desktop">
-            <div className="desk-col left">
-              {DESK_LEFT.map(icon)}
-              <a className="desk-icon" href={person.nimbrial} target="_blank" rel="noreferrer">
-                <PixelIcon name="blueprint" size={40} />
-                <span>NIMBRIAL &#8599;</span>
-              </a>
-            </div>
-            <div className="desk-col right">
-              {DESK_RIGHT.map(icon)}
-              <button className="desk-icon" onClick={shutdown}>
-                <PixelIcon name="power" size={40} />
-                <span>SHUT DOWN</span>
-              </button>
+          <div className="desktop" ref={desktop}>
+            <div className="desktop-shortcuts">
+              <div className="desk-col left">
+                {DESK_LEFT.map(icon)}
+                <a className="desk-icon" href={person.nimbrial} target="_blank" rel="noreferrer">
+                  <PixelIcon name="blueprint" size={40} />
+                  <span>NIMBRIAL &#8599;</span>
+                </a>
+              </div>
+              <div className="desk-col right">
+                {DESK_RIGHT.map(icon)}
+                <button className="desk-icon" onClick={shutdown}>
+                  <PixelIcon name="power" size={40} />
+                  <span>SHUT DOWN</span>
+                </button>
+              </div>
+
             </div>
 
             <button className="pip-assistant" onClick={() => open("pip")} aria-label="Open Pip assistant">
@@ -285,28 +327,47 @@ export default function OS() {
               <span>PIP</span>
             </button>
 
-            {wins.map((w) => (
-              <section
-                key={w.key}
-                className={`win win-${w.app}`}
-                style={{ left: w.x, top: w.y, zIndex: w.z, maxHeight: narrow ? undefined : `calc(100vh - ${w.y + 16}px)`, width: Math.min(META[w.app].w, (typeof window !== "undefined" ? innerWidth : 1200) - 24) }}
-                onPointerDown={() => focus(w.key)}
-                role="dialog"
-                aria-label={META[w.app].title}
-              >
-                <header className="title" onPointerDown={(e) => startDrag(e, w.key)}>
-                  <span className="title-text">
-                    {w.app === "project" ? `${projects[w.data ?? 0].short.toUpperCase()}.PRJ` : META[w.app].title}
-                  </span>
-                  <button className="x" onPointerDown={(e) => e.stopPropagation()} onClick={() => close(w.key)} aria-label="Close window">
-                    <PixelIcon name="close" size={14} />
-                  </button>
-                </header>
-                <div className="win-body">
-                  <AppBody win={w} ctx={{ open, close: () => close(w.key), count: wins.length, shutdown }} />
-                </div>
-              </section>
-            ))}
+            {wins.map((w) => {
+              const width = Math.min(META[w.app].w, viewport.width - (narrow ? 32 : 16));
+              const { x, y } = windowPosition(w.x, w.y, width, viewport.width, desktopHeight);
+              return (
+                <section
+                  key={w.key}
+                  className={`win win-${w.app}`}
+                  style={{ left: x, top: y, zIndex: w.z, maxHeight: desktopHeight - y - WINDOW_BOTTOM, width }}
+                  onPointerDown={() => focus(w.key)}
+                  role="dialog"
+                  aria-label={META[w.app].title}
+                >
+                  <header
+                    className="title"
+                    tabIndex={0}
+                    aria-label={`Move ${META[w.app].title} with the arrow keys`}
+                    onPointerDown={(event) => startDrag(event, w.key, x, y)}
+                    onPointerMove={(event) => moveDrag(event, width)}
+                    onLostPointerCapture={endDrag}
+                    onKeyDown={(event) => {
+                      if (event.target !== event.currentTarget) return;
+                      const horizontal = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+                      const vertical = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+                      if (!horizontal && !vertical) return;
+                      event.preventDefault();
+                      placeWindow(w.key, x + horizontal * 18, y + vertical * 18, width);
+                    }}
+                  >
+                    <span className="title-text">
+                      {w.app === "project" ? `${projects[w.data ?? 0].short.toUpperCase()}.PRJ` : META[w.app].title}
+                    </span>
+                    <button className="x" onPointerDown={(e) => e.stopPropagation()} onClick={() => close(w.key)} aria-label="Close window">
+                      <PixelIcon name="close" size={14} />
+                    </button>
+                  </header>
+                  <div className="win-body">
+                    <AppBody win={w} ctx={{ open, close: () => close(w.key), count: wins.length, shutdown }} />
+                  </div>
+                </section>
+              );
+            })}
           </div>
         </>
       )}
