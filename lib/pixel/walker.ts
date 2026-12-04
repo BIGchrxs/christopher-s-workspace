@@ -1,7 +1,10 @@
 import { C } from "./palette";
+import { OBJ } from "./room";
 import { iso, type Raster } from "./raster";
 
-type Point = [number, number];
+type Point = readonly [number, number];
+export type WalkOrder = { route: readonly Point[]; facing: number; carrying?: boolean };
+type Gesture = typeof stops[number]["action"] | "reach" | "folder";
 const aisle: Point = [78, 70];
 const stops = [
   { at: [44, 76], facing: -1, action: "type" },
@@ -11,13 +14,13 @@ const stops = [
 ] as const;
 const coffeeStop = stops.length - 1;
 const sipDuration = 3.6;
-const coffeePosition = iso(35, 98, 26);
+export const coffeePosition = iso(35, 98, 26);
 
-function drawMug(r: Raster, x: number, y: number, facing = 1) {
-  r.rect(x - 2, y - 5, 5, 5, C.BEIGE_L);
-  r.line(x - 2, y - 5, x + 2, y - 5, C.BARK);
-  r.line(x - 2, y - 4, x - 2, y - 1, C.BEIGE_T);
-  r.px(x + facing * 3, y - 3, C.BEIGE_T);
+export function drawMug(r: Raster, x: number, y: number, facing = 1, id = 0) {
+  r.rect(x - 2, y - 5, 5, 5, C.BEIGE_L, id);
+  r.line(x - 2, y - 5, x + 2, y - 5, C.BARK, id);
+  r.line(x - 2, y - 4, x - 2, y - 1, C.BEIGE_T, id);
+  r.px(x + facing * 3, y - 3, C.BEIGE_T, id);
 }
 
 // Each trip goes through the open aisle, keeping the sprite clear of furniture.
@@ -29,13 +32,46 @@ export function createWalker() {
   let activity = 0;
   let step = 0;
   let facing = -1;
+  let previousOrder: WalkOrder | null = null;
+  let leg = 0;
   let tripsUntilCoffee = 2 + Math.floor(Math.random() * 2);
 
-  return (r: Raster, dt: number, reducedMotion: boolean, paused: boolean, chuckle: number) => {
-    const holdingMug = !reducedMotion && stop === coffeeStop && activity > 0;
-    if (!holdingMug) drawMug(r, ...coffeePosition);
+  return (r: Raster, dt: number, reducedMotion: boolean, paused: boolean, chuckle: number, order: WalkOrder | null, coffeeAvailable: boolean) => {
+    if (order !== previousOrder) {
+      leg = 0;
+      activity = 0;
+      returning = true;
+      target = aisle;
+      previousOrder = order;
+    }
+    const holdingMug = coffeeAvailable && !reducedMotion && !order && stop === coffeeStop && activity > 0;
+    if (coffeeAvailable && !holdingMug) drawMug(r, ...coffeePosition, 1, OBJ.COFFEE);
     if (reducedMotion) {
       return drawPerson(r, aisle[0], aisle[1], -1, 0);
+    }
+    if (order) {
+      let travel = Math.max(0, dt) * 112;
+      while (leg < order.route.length) {
+        const [tx, ty] = order.route[leg];
+        const dx = tx - x;
+        const dy = ty - y;
+        const distance = Math.hypot(dx, dy);
+        if (distance > 0.01 && Math.abs(dx - dy) > 0.1) facing = dx > dy ? 1 : -1;
+        if (distance > travel) {
+          x += dx / distance * travel;
+          y += dy / distance * travel;
+          break;
+        }
+        x = tx;
+        y = ty;
+        travel -= distance;
+        leg++;
+      }
+      const arrived = leg === order.route.length;
+      step += dt * 18;
+      const pose = drawPerson(r, x, y, arrived ? order.facing : facing, arrived ? 0 : Math.sin(step),
+        order.carrying ? "folder" : arrived ? "reach" : undefined, step / 18);
+      return { ...pose, arrived };
     }
     if (paused) {
       return drawPerson(r, x, y, facing, 0, holdingMug ? "coffee" : undefined, activity, chuckle);
@@ -43,7 +79,7 @@ export function createWalker() {
     if (activity > 0) {
       activity = Math.max(0, activity - dt);
       const task = stops[stop];
-      const pose = drawPerson(r, x, y, task.facing, 0, task.action, activity);
+      const pose = drawPerson(r, x, y, task.facing, 0, task.action === "coffee" && !coffeeAvailable ? undefined : task.action, activity);
       if (activity === 0) {
         returning = true;
         target = aisle;
@@ -86,7 +122,7 @@ export function createWalker() {
 
 function drawPerson(
   r: Raster, x: number, y: number, facing: number, stride: number,
-  action?: typeof stops[number]["action"], time = 0, chuckle = 0,
+  action?: Gesture, time = 0, chuckle = 0,
 ) {
   const [px, py] = iso(Math.round(x), Math.round(y), 1);
   const bob = Math.round(Math.abs(stride)) + chuckle;
@@ -150,6 +186,10 @@ function drawPerson(
   r.rect(handX - 1, handY, 2, 2, C.SKIN);
 
   if (action === "coffee") drawMug(r, handX, handY, facing);
+  if (action === "folder") {
+    r.rect(handX - 3, handY - 5, 6, 5, C.CORK);
+    r.line(handX - 2, handY - 5, handX + 2, handY - 5, C.PAPER);
+  }
   if (action === "inspect") r.rect(handX, handY - 4, 3, 4, C.PAPER);
   if (action === "type") {
     r.rect(handX - 3, handY + 2, 5, 1, C.BLACK);
@@ -160,5 +200,5 @@ function drawPerson(
     const drop = Math.floor(time * 12) % 5;
     r.px(handX + facing * 4, handY + drop, C.NEON_B);
   }
-  return { x: px, top: standingTop, bottom: py, coffee: action === "coffee" && raise > 0.75 };
+  return { x: px, top: standingTop, bottom: py, arrived: false, coffee: action === "coffee" && raise > 0.75 };
 }

@@ -3,10 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { animate } from "animejs";
-import { W, H } from "@/lib/pixel/room";
+import { W, H, OBJ } from "@/lib/pixel/room";
 import { iso } from "@/lib/pixel/raster";
 import { useStore, bootComputer } from "@/lib/state";
-import { toggleLight } from "@/lib/light";
 import RoomCanvas from "./room/RoomCanvas";
 import PipGuide from "./room/PipGuide";
 import { PixelIcon } from "./os/icons";
@@ -40,6 +39,7 @@ export default function Shell() {
   const [pipVisit, setPipVisit] = useState<{ x: number; y: number } | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLDivElement>(null);
+  const roomInteraction = useRef<((id: number) => void) | null>(null);
 
   useEffect(() => {
     const on = () => setScale(fitScale());
@@ -163,7 +163,7 @@ export default function Shell() {
                 </div>
               </div>
               <div className="hud-actions">
-                <button className={`px-btn ${light ? "on" : ""}`} onClick={toggleLight} aria-pressed={light}>
+                <button className={`px-btn ${light ? "on" : ""}`} onClick={() => roomInteraction.current?.(OBJ.LAMP)} aria-pressed={light}>
                   <PixelIcon name="lamp" size={16} /> {light ? "LIGHTS ON" : "LIGHTS OFF"}
                 </button>
                 <button className="px-btn featured-project" onClick={() => bootComputer("ida")}>
@@ -172,7 +172,7 @@ export default function Shell() {
                 <button className="px-btn mobile-projects" onClick={() => bootComputer("projects")}>
                   <PixelIcon name="folder" size={16} /> Explore projects
                 </button>
-                <button className="px-btn fill" onClick={() => bootComputer(null)}>
+                <button className="px-btn fill" onClick={() => roomInteraction.current?.(OBJ.COMPUTER)}>
                   <PixelIcon name="monitor" size={16} /> BOOT PC
                 </button>
               </div>
@@ -181,12 +181,12 @@ export default function Shell() {
             <main className="stage-wrap">
               <div className="room-arrival">
                 <div className="stage" ref={stage}>
-                  <RoomCanvas scale={scale} revealed={roomVisible} onPipVisit={setPipVisit} />
+                  <RoomCanvas scale={scale} revealed={roomVisible} onPipVisit={setPipVisit} interactionRef={roomInteraction} />
                 </div>
               </div>
             </main>
 
-            {roomVisible && <PipGuide visit={pipVisit} />}
+            {roomVisible && <PipGuide visit={pipVisit} onRoomInteraction={(id) => roomInteraction.current?.(id)} />}
           </div>
         </div>
       </div>

@@ -3,10 +3,12 @@
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { bootComputer } from "@/lib/state";
 import { OBJ } from "@/lib/pixel/room";
-import { activate } from "./RoomCanvas";
 
 const destinations = [
   [OBJ.COMPUTER, "Open ChrisOS"],
+  [OBJ.PIP, "Talk to Christopher"],
+  [OBJ.LAPTOP, "Toggle laptop lid"],
+  [OBJ.COFFEE, "Knock over the coffee"],
   [OBJ.CABINET, "Browse projects"],
   [OBJ.BLUEPRINT, "Explore IDA"],
   [OBJ.PEGBOARD, "View tools"],
@@ -33,7 +35,10 @@ const arrowSteps: Partial<Record<string, readonly [number, number]>> = {
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
-export default function PipGuide({ visit }: { visit: { x: number; y: number } | null }) {
+export default function PipGuide({ visit, onRoomInteraction }: {
+  visit: { x: number; y: number } | null;
+  onRoomInteraction: (id: number) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [visitPosition, setVisitPosition] = useState<{ x: number; y: number } | null>(null);
   const [dismissedVisit, setDismissedVisit] = useState<typeof visit>(null);
@@ -152,7 +157,7 @@ export default function PipGuide({ visit }: { visit: { x: number; y: number } | 
             }}>Play Flappy Pip</button>
             {destinations.map(([id, label]) => (
               <button type="button" key={id} className="btn" onClick={() => {
-                activate(id);
+                onRoomInteraction(id);
                 setOpen(false);
                 button.current?.focus();
               }}>{label}</button>

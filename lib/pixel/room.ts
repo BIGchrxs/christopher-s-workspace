@@ -21,6 +21,9 @@ export const OBJ = {
   RACK: 10,
   TOOLBOX: 12,
   KITEBOARD: 15,
+  COFFEE: 16,
+  LAPTOP: 17,
+  PIP: 18,
 } as const;
 
 // Seeded random so the art is identical every load
@@ -375,6 +378,30 @@ function desk(r: Raster) {
 }
 //-----------//
 
+// Small laptop toward the far end of the worktop, separate from the desktop PC.
+export function drawLaptop(r: Raster, opening: number) {
+  const id = OBJ.LAPTOP;
+  const metal = { top: C.METAL_R, left: C.CHAR_L, right: C.CHAR_R, line: C.LINE };
+  const hinge = 8;
+  const nearRail = 79;
+  const farRail = 91;
+  const edge = 21 - Math.round(13 * opening);
+  const height = 28 + Math.round(11 * opening);
+  isoBox(r, hinge, nearRail, 26, 13, 12, 1, metal, id);
+  if (opening > 0.1) {
+    for (const x of [13, 15, 17]) r.line(...iso(x, nearRail + 2, 27), ...iso(x, farRail - 2, 27), C.GLARE, id);
+  }
+  const corners = [
+    iso(hinge, nearRail, 28), iso(edge, nearRail, height),
+    iso(edge, farRail, height), iso(hinge, farRail, 28),
+  ];
+  r.poly(corners, opening > 0.2 ? C.SCREEN : C.CHAR_T, id);
+  corners.forEach((point, index) => r.line(...point, ...corners[(index + 1) % corners.length], C.LINE, id));
+  r.line(...iso(edge, nearRail + 1, height), ...iso(edge, farRail - 1, height), opening > 0.2 ? C.SCREEN_TXT : C.METAL_T, id);
+  if (opening > 0.72) r.line(...iso(hinge, nearRail + 3, 34), ...iso(hinge, farRail - 3, 34), C.BLUE_L, id);
+}
+//-----------//
+
 // Office chair turned toward the desk
 function chair(r: Raster) {
   isoBox(r, 47, 55, 0, 3, 3, 12, { top: C.METAL_T, left: C.METAL_L, right: C.METAL_R });
@@ -406,15 +433,15 @@ function bonsai(r: Raster) {
   }
 }
 
-const DESK_BULB = iso(34, 93, 58);
+const DESK_BULB = iso(34, 102, 58);
 
 // Floor-standing task lamp positioned beside the desk, with its head aimed inward.
 function lamp(r: Raster) {
   const id = OBJ.LAMP;
   const metal = { top: C.CHAR_T, left: C.BLACK, right: C.CHAR_R, line: C.LINE };
-  isoBox(r, 21, 106, 0, 12, 10, 2, metal, id);
-  const [baseX, baseY] = iso(27, 111, 2);
-  const [jointX, jointY] = iso(27, 111, 67);
+  isoBox(r, 21, 113, 0, 12, 10, 2, metal, id);
+  const [baseX, baseY] = iso(27, 118, 2);
+  const [jointX, jointY] = iso(27, 118, 67);
   const [x, y] = DESK_BULB;
   r.line(baseX, baseY, jointX, jointY, C.BLACK, id);
   r.line(baseX + 1, baseY, jointX + 1, jointY, C.METAL_T, id);
@@ -499,13 +526,13 @@ function shelf(r: Raster) {
 //-----------//
 
 // Draws the whole static workshop in painter's order
-export function buildRoom(r: Raster, includeKiteboard = true) {
+export function buildRoom(r: Raster, includeProps = true) {
   r.idx.fill(C.VOID);
   r.ids.fill(0);
   walls(r);
   base(r);
   floor(r);
-  if (includeKiteboard) kiteboard(r);
+  if (includeProps) kiteboard(r);
   shelf(r);
   pegboard(r);
   corkboard(r);
@@ -515,6 +542,7 @@ export function buildRoom(r: Raster, includeKiteboard = true) {
   cabinet(r);
   bonsai(r);
   desk(r);
+  if (includeProps) drawLaptop(r, 0);
   chair(r);
   lamp(r);
 }

@@ -352,6 +352,7 @@ html[data-theme="light"] .app b, html[data-theme="light"] .app .b { color: var(-
   pointer-events: none; color: var(--win-fg); background: var(--win-bg);
   font: 18px/1.07 var(--vt); text-align: center;
 }
+.room-joke b { display: block; font-size: 15px; margin-bottom: 3px; }
 .room-joke.is-speaking { padding: 7px 9px; border: 2px solid var(--win-border); box-shadow: 3px 3px 0 var(--win-shadow); }
 .room-joke.is-speaking::after {
   content: ""; position: absolute; top: 100%; left: 50%; width: 7px; height: 7px;

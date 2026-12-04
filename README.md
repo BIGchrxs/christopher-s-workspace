@@ -31,6 +31,8 @@ npm run build      # static export to /out
 | Object | What it does |
 | --- | --- |
 | Computer | Boots ChrisOS |
+| Laptop | Opens or closes the lid |
+| Coffee mug | Tumbles off the desk and returns shortly afterward |
 | Floor-standing lamp | Switches the room and ChrisOS between light and dark themes |
 | Filing cabinet | Projects |
 | Pegboard | My stack |
@@ -44,7 +46,7 @@ npm run build      # static export to /out
 | Blue 2026 Duotone TS Big Air SLS | Opens Hobbies & Interests |
 | Christopher | Hover, tap, or press Enter while focused to hear a coding dad joke |
 
-Open Pip for accessible shortcuts to room objects and apps. Drag Pip or use the arrow keys while Pip is focused to move the guide.
+Christopher walks over to interact with room objects. Open Pip for accessible shortcuts or a short conversation. Drag Pip or use the arrow keys while Pip is focused to move the guide.
 
 ## ChrisOS
 
