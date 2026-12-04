@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { bootComputer } from "@/lib/state";
 import { OBJ } from "@/lib/pixel/room";
 import { activate } from "./RoomCanvas";
@@ -33,8 +33,10 @@ const arrowSteps: Partial<Record<string, readonly [number, number]>> = {
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
-export default function PipGuide() {
+export default function PipGuide({ visit }: { visit: { x: number; y: number } | null }) {
   const [open, setOpen] = useState(false);
+  const [visitPosition, setVisitPosition] = useState<{ x: number; y: number } | null>(null);
+  const [dismissedVisit, setDismissedVisit] = useState<typeof visit>(null);
   const [direction, setDirection] = useState<Direction>("left");
   const [position, setPosition] = useState({ x: 1, y: 0.66 });
   const panelId = useId();
@@ -43,13 +45,33 @@ export default function PipGuide() {
   const button = useRef<HTMLButtonElement>(null);
   const drag = useRef<{ id: number; x: number; y: number; startX: number; startY: number; lastX: number; lastY: number; moved: boolean } | null>(null);
 
+  useEffect(() => {
+    const bounds = area.current?.getBoundingClientRect();
+    const sprite = button.current;
+    if (!visit || !bounds || !sprite) {
+      setVisitPosition(null);
+      return;
+    }
+    setVisitPosition({
+      x: clamp((visit.x - bounds.left - sprite.offsetWidth / 2) / Math.max(1, bounds.width - sprite.offsetWidth)),
+      y: clamp((visit.y - bounds.top) / Math.max(1, bounds.height - sprite.offsetHeight)),
+    });
+  }, [visit]);
+
+  const visiting = !!visit && visit !== dismissedVisit && !!visitPosition && !open;
+  const shownPosition = visiting && visitPosition ? visitPosition : position;
+
   const start = (event: PointerEvent<HTMLButtonElement>) => {
     if (!event.isPrimary || event.button !== 0) return;
+    if (visiting) {
+      setPosition(shownPosition);
+      setDismissedVisit(visit);
+    }
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = {
       id: event.pointerId,
       x: event.clientX, y: event.clientY,
-      startX: position.x, startY: position.y,
+      startX: shownPosition.x, startY: shownPosition.y,
       lastX: event.clientX, lastY: event.clientY,
       moved: false,
     };
@@ -84,11 +106,11 @@ export default function PipGuide() {
         button.current?.focus();
       }
     }}>
-      <div className="pip-guide-anchor" style={{
-        left: `${position.x * 100}%`,
-        top: `${position.y * 100}%`,
-        transform: `translate(${-position.x * 100}%, ${-position.y * 100}%)`,
-      }} data-side={position.x > 0.5 ? "right" : "left"} data-height={position.y > 0.5 ? "lower" : "upper"}>
+      <div className="pip-guide-anchor" data-visiting={visiting} style={{
+        left: `${shownPosition.x * 100}%`,
+        top: `${shownPosition.y * 100}%`,
+        transform: `translate(${-shownPosition.x * 100}%, ${-shownPosition.y * 100}%)`,
+      }} data-side={shownPosition.x > 0.5 ? "right" : "left"} data-height={shownPosition.y > 0.5 ? "lower" : "upper"}>
         <button
           ref={button}
           type="button"
@@ -110,8 +132,9 @@ export default function PipGuide() {
             const delta: readonly [number, number] | undefined = arrowSteps[event.key];
             if (!delta) return;
             event.preventDefault();
+            if (visiting) setDismissedVisit(visit);
             setDirection(directionOf(...delta));
-            setPosition(({ x, y }) => ({ x: clamp(x + delta[0] * 0.06), y: clamp(y + delta[1] * 0.06) }));
+            setPosition({ x: clamp(shownPosition.x + delta[0] * 0.06), y: clamp(shownPosition.y + delta[1] * 0.06) });
           }}
         >
           <span className="pip-direction" aria-hidden="true">

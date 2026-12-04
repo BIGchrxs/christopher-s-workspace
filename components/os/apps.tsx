@@ -153,50 +153,52 @@ export function Project({ ctx, index }: { ctx: Ctx; index: number }) {
 /* IDA                                                                    */
 /* ------------------------------------------------------------------ */
 
-// The flagship build as a one-bit blueprint
+const idaLayers = [
+  { id: "team", label: "Studio team", subtitle: "Designers · Managers · Directors", detail: "The studio’s day-to-day work informed which workflows IDA needed to support." },
+  { id: "interface", label: "IDA interface", subtitle: "Daily workflows", detail: "The screens turn the studio’s workflows into tools designers and managers can use day to day." },
+  { id: "application", label: "Application layer", subtitle: "Rules · Integrations", detail: "The application layer translates studio processes into software rules and connects the interface to the data it needs." },
+  { id: "ai", label: "AI assist", subtitle: "Exploration", detail: "I evaluated possible AI integrations for the directors, with a focus on least-privilege access, hardening, and risk trade-offs." },
+  { id: "database", label: "Database", subtitle: "Schema · Operational data", detail: "I own the schema design and how the application reads and writes the studio’s operational data." },
+] as const;
+
 export function Ida() {
-  const boxes: [number, number, number, string, string, boolean?][] = [
-    [10, 8, 300, "STUDIO TEAM", "DESIGNERS · MANAGERS · DIRECTORS"],
-    [10, 66, 300, "IDA INTERFACE", "DAILY WORKFLOWS"],
-    [10, 124, 190, "APPLICATION LAYER", "RULES · INTEGRATIONS"],
-    [210, 124, 100, "AI ASSIST", "BEING SCOPED", true],
-    [10, 182, 300, "DATABASE", "SCHEMA OWNED END TO END"],
-  ];
+  const [selected, setSelected] = useState<(typeof idaLayers)[number]>(idaLayers[1]);
   return (
     <div className="app ida">
-      <svg viewBox="0 0 320 232" className="blueprint" shapeRendering="crispEdges">
-        {[
-          [160, 48, 160, 66],
-          [100, 106, 100, 124],
-          [260, 106, 260, 124],
-          [100, 164, 100, 182],
-          [200, 144, 210, 144],
-        ].map(([a, b, c, d], i) => (
-          <line key={i} x1={a} y1={b} x2={c} y2={d} className="bp-wire" />
+      <h2 className="big">IDA · Inhouse Management System</h2>
+      <p>Explore how the studio team, workflows, and data fit together.</p>
+      <div className="ida-diagram" role="group" aria-label="IDA architecture layers">
+        {idaLayers.map((layer) => (
+          <button
+            key={layer.id}
+            type="button"
+            className={`ida-node ida-node-${layer.id}`}
+            aria-pressed={selected.id === layer.id}
+            onClick={() => setSelected(layer)}
+          >
+            <strong>{layer.label}</strong>
+            <span>{layer.subtitle}</span>
+          </button>
         ))}
-        {boxes.map(([x, y, w, t, s, dash]) => (
-          <g key={t}>
-            <rect x={x} y={y} width={w} height={40} className={dash ? "bp-box dash" : "bp-box"} />
-            <text x={x + 8} y={y + 17} className="bp-t">
-              {t}
-            </text>
-            <text x={x + 8} y={y + 32} className="bp-s">
-              {s}
-            </text>
-          </g>
-        ))}
-      </svg>
-      <p>{featured.intro}</p>
-      <ol className="pillars">
-        {featured.pillars.map((p) => (
-          <li key={p.k}>
-            <b>
-              {p.k} {p.title.toUpperCase()}
-            </b>
-            <span>{p.body}</span>
-          </li>
-        ))}
-      </ol>
+      </div>
+      <div className="ida-detail" aria-live="polite">
+        <h3>{selected.label}</h3>
+        <p>{selected.detail}</p>
+      </div>
+      <dl className="ida-case">
+        <div>
+          <dt>The problem</dt>
+          <dd>The studio needed internal tools that reflected how its designers and managers actually worked.</dd>
+        </div>
+        <div>
+          <dt>What I owned</dt>
+          <dd>{featured.pillars[0].body} I led the architecture and translated studio workflows into internal tooling.</dd>
+        </div>
+        <div>
+          <dt>The outcome</dt>
+          <dd>IDA is running in production. I’m working with the studio lead to drive daily adoption with designers and managers.</dd>
+        </div>
+      </dl>
     </div>
   );
 }

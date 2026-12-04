@@ -36,7 +36,8 @@ export default function Shell() {
   const focusOnReveal = useRef(false);
   const [scale, setScale] = useState(3);
   const [showOS, setShowOS] = useState(false);
-  const hasBooted = useRef(false);
+  const camera = useRef<{ x: number; y: number; zoom: number } | null>(null);
+  const [pipVisit, setPipVisit] = useState<{ x: number; y: number } | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLDivElement>(null);
 
@@ -70,7 +71,7 @@ export default function Shell() {
     focusOnReveal.current = true;
     window.scrollTo({
       top: track.getBoundingClientRect().top + scrollY + track.offsetHeight - track.firstElementChild!.clientHeight,
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      behavior: matchMedia("(prefers-reduced-motion: reduce), (max-width: 760px)").matches ? "auto" : "smooth",
     });
   };
 
@@ -92,32 +93,49 @@ export default function Shell() {
     return () => removeEventListener("pointermove", move);
   }, []);
 
-  // Zooms into the monitor on boot, and back out on shutdown
+  // The screen stays at the center of the camera as ChrisOS takes over.
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
-    const [sx, sy] = iso(26, 61, 48);
-    el.style.transformOrigin = `${(sx / W) * 100}% ${(sy / H) * 100}%`;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       el.style.transform = "";
-      el.style.opacity = mode === "os" ? "0" : "1";
+      camera.current = null;
       setShowOS(mode === "os");
       return;
     }
+
     if (mode === "os") {
-      hasBooted.current = true;
+      el.style.transform = "";
+      const [sx, sy] = iso(26, 61, 48);
+      const rect = el.getBoundingClientRect();
+      const x = window.innerWidth / 2 - (rect.left + rect.width * sx / W);
+      const y = window.innerHeight / 2 - (rect.top + rect.height * sy / H);
+      const zoom = Math.min(42, Math.max(window.innerWidth / (rect.width * 0.095), window.innerHeight / (rect.height * 0.12)));
+      el.style.transformOrigin = `${sx / W * 100}% ${sy / H * 100}%`;
+      camera.current = { x, y, zoom };
       const transition = animate(el, {
-        scale: [1, 7],
-        opacity: [1, 1, 0],
-        duration: 700,
-        ease: "inQuad",
+        translateX: [0, x],
+        translateY: [0, y],
+        scale: [1, zoom],
+        delay: 120,
+        duration: 540,
+        ease: "inOutCubic",
         onComplete: () => setShowOS(true),
       });
       return () => { transition.cancel(); };
     }
+
     setShowOS(false);
-    if (!hasBooted.current) return;
-    const transition = animate(el, { scale: [3, 1], opacity: [0, 1], duration: 600, ease: "outQuad" });
+    const previous = camera.current;
+    if (!previous) return;
+    const transition = animate(el, {
+      translateX: [previous.x, 0],
+      translateY: [previous.y, 0],
+      scale: [previous.zoom, 1],
+      duration: 520,
+      ease: "outCubic",
+      onComplete: () => { camera.current = null; },
+    });
     return () => { transition.cancel(); };
   }, [mode]);
 
@@ -148,6 +166,12 @@ export default function Shell() {
                 <button className={`px-btn ${light ? "on" : ""}`} onClick={toggleLight} aria-pressed={light}>
                   <PixelIcon name="lamp" size={16} /> {light ? "LIGHTS ON" : "LIGHTS OFF"}
                 </button>
+                <button className="px-btn featured-project" onClick={() => bootComputer("ida")}>
+                  <PixelIcon name="blueprint" size={16} /> Explore IDA
+                </button>
+                <button className="px-btn mobile-projects" onClick={() => bootComputer("projects")}>
+                  <PixelIcon name="folder" size={16} /> Explore projects
+                </button>
                 <button className="px-btn fill" onClick={() => bootComputer(null)}>
                   <PixelIcon name="monitor" size={16} /> BOOT PC
                 </button>
@@ -155,19 +179,21 @@ export default function Shell() {
             </header>
 
             <main className="stage-wrap">
-              <div className="stage" ref={stage}>
-                <RoomCanvas scale={scale} />
+              <div className="room-arrival">
+                <div className="stage" ref={stage}>
+                  <RoomCanvas scale={scale} revealed={roomVisible} onPipVisit={setPipVisit} />
+                </div>
               </div>
             </main>
 
-            {roomVisible && <PipGuide />}
+            {roomVisible && <PipGuide visit={pipVisit} />}
           </div>
         </div>
       </div>
       <div className={`tooltip ${hint && roomVisible && mode === "room" ? "on" : ""}`} ref={tip} aria-hidden="true">
         {hint?.toUpperCase()}
       </div>
-      {showOS && mode === "os" && <OS />}
+      {showOS && mode === "os" && <div className="os-entry"><OS /></div>}
     </>
   );
 }

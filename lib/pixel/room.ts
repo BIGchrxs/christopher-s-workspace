@@ -499,13 +499,13 @@ function shelf(r: Raster) {
 //-----------//
 
 // Draws the whole static workshop in painter's order
-export function buildRoom(r: Raster) {
+export function buildRoom(r: Raster, includeKiteboard = true) {
   r.idx.fill(C.VOID);
   r.ids.fill(0);
   walls(r);
   base(r);
   floor(r);
-  kiteboard(r);
+  if (includeKiteboard) kiteboard(r);
   shelf(r);
   pegboard(r);
   corkboard(r);
@@ -552,6 +552,41 @@ function spawnPetal(burst = false) {
 const SCREEN_LINES = [14, 9, 17, 11, 6, 15, 12];
 
 // Draws all moving pixels for time t (seconds) on top of the static scene
+export function drawObjectCue(r: Raster, base: Raster, backdrop: Raster, id: number, progress: number) {
+  const amount = Math.sin(Math.PI * Math.min(1, progress * 0.78));
+  if (id === OBJ.CABINET) {
+    const extension = Math.round(amount * 11);
+    if (!extension) return;
+    isoBox(r, 129, 16, 33, 18, extension, 10, { top: C.DGRAY, left: C.CHAR_T, right: C.CHAR_R, line: C.LINE }, id);
+    floorQuad(r, 131, 17, 146, 16 + extension, 43, C.PAPER, id);
+    const front = 16 + extension;
+    r.line(...iso(135, front, 38), ...iso(141, front, 38), C.GRAY, id);
+  } else if (id === OBJ.BLUEPRINT) {
+    const end = 38 + Math.round(amount * 13);
+    floorQuad(r, 16, 4, end, 17, 28, C.BLUEPRINT, id);
+    r.line(...iso(19, 9, 28), ...iso(end - 2, 9, 28), C.BP_LINE, id);
+    r.line(...iso(21, 14, 28), ...iso(end - 4, 14, 28), C.BP_LINE, id);
+    isoBox(r, end - 2, 4, 28, 4, 13, 3, { top: C.BP_LINE, left: C.BLUEPRINT, right: C.BLUEPRINT, line: C.LINE }, id);
+  } else if (id === OBJ.KITEBOARD) {
+    const [footX, footY] = iso(5, 138, 0);
+    for (let y = footY - 48; y <= footY + 1; y++) {
+      for (let x = footX - 9; x <= footX + 12; x++) {
+        const index = y * W + x;
+        if (base.ids[index] !== id) continue;
+        r.idx[index] = backdrop.idx[index];
+        r.ids[index] = backdrop.ids[index];
+      }
+    }
+    for (let y = footY - 48; y <= footY + 1; y++) {
+      for (let x = footX - 9; x <= footX + 12; x++) {
+        const index = y * W + x;
+        if (base.ids[index] !== id) continue;
+        r.px(x + Math.round((footY - y) * amount * 0.19), y, base.idx[index], id);
+      }
+    }
+  }
+}
+
 export function drawFrame(r: Raster, t: number, dt: number, hover: number, bootAge: number, reducedMotion: boolean) {
   // Flat-panel display: typed lines and a blinking cursor
   const id = OBJ.COMPUTER;
@@ -634,7 +669,7 @@ type Light = { x: number; y: number; r: number; c: [number, number, number]; k: 
 
 // Night light sources: CRT, neon, bonsai, rack and LED strip
 export function nightLights(): Light[] {
-  const [sx, sy] = iso(40, 56, 40);
+  const [sx, sy] = iso(27, 62, 48);
   const [nx, ny] = iso(100, 0, 80);
   const [bx, by] = iso(138, 8, 60);
   const [rx, ry] = iso(20, 13, 30);
@@ -646,7 +681,7 @@ export function nightLights(): Light[] {
   }
   const [hx, hy] = iso(8, 56, 62);
   return [
-    { x: sx, y: sy, r: 66, c: [110, 150, 255], k: 0.5 },
+    { x: sx, y: sy, r: 58, c: [92, 161, 255], k: 0.76 },
     { x: nx, y: ny, r: 44, c: [150, 190, 255], k: 0.25 },
     { x: bx, y: by, r: 36, c: [255, 120, 170], k: 0.25 },
     { x: rx, y: ry, r: 28, c: [80, 230, 160], k: 0.18 },
@@ -660,9 +695,11 @@ export function nightLights(): Light[] {
 export function dayLights(): Light[] {
   const [cx, cy] = iso(33, 79, 26);
   const [lx, ly] = DESK_BULB;
+  const [fx, fy] = iso(54, 91, 0);
   return [
-    { x: cx, y: cy, r: 91, c: [255, 224, 177], k: 0.65 },
-    { x: lx, y: ly + 8, r: 40, c: [255, 240, 210], k: 0.5 },
+    { x: cx, y: cy, r: 74, c: [255, 201, 140], k: 0.88 },
+    { x: lx, y: ly + 8, r: 42, c: [255, 224, 173], k: 0.58 },
+    { x: fx, y: fy, r: 49, c: [255, 208, 153], k: 0.25 },
   ];
 }
 //-----------//

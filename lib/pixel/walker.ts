@@ -160,5 +160,5 @@ function drawPerson(
     const drop = Math.floor(time * 12) % 5;
     r.px(handX + facing * 4, handY + drop, C.NEON_B);
   }
-  return { x: px, top: standingTop, bottom: py };
+  return { x: px, top: standingTop, bottom: py, coffee: action === "coffee" && raise > 0.75 };
 }

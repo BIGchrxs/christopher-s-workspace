@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createWalker } from "@/lib/pixel/walker";
 import { Raster } from "@/lib/pixel/raster";
 import { C, NIGHT_RGB, DAY_RGB, EMISSIVE } from "@/lib/pixel/palette";
-import { W, H, OBJ, buildRoom, drawFrame, bakeLights, nightLights, dayLights, burstPetals } from "@/lib/pixel/room";
+import { W, H, OBJ, buildRoom, drawFrame, drawObjectCue, bakeLights, nightLights, dayLights, burstPetals } from "@/lib/pixel/room";
 import { env, getState, setState, bootComputer, type AppId } from "@/lib/state";
 import { NIMBRIAL_MARK } from "@/lib/pixel/nimbrial";
 import { toggleLight } from "@/lib/light";
@@ -54,9 +54,20 @@ const codingJokes = [
 ];
 
 // The pixel-art workshop: renders the indexed buffer to a crisp scaled canvas
-export default function RoomCanvas({ scale }: { scale: number }) {
+export default function RoomCanvas({ scale, revealed, onPipVisit }: {
+  scale: number;
+  revealed: boolean;
+  onPipVisit: (point: { x: number; y: number } | null) => void;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const hover = useRef(0);
+  const objectCue = useRef<{ id: number; start: number } | null>(null);
+  const arrival = useRef<number | null>(null);
+  const kiteIntroduced = useRef(false);
+
+  useEffect(() => {
+    arrival.current = revealed ? performance.now() : null;
+  }, [revealed]);
   const character = useRef<HTMLDivElement>(null);
   const [joke, setJoke] = useState("");
   const lastJoke = useRef(-1);
@@ -87,6 +98,8 @@ export default function RoomCanvas({ scale }: { scale: number }) {
     const base = new Raster(W, H);
     buildRoom(base);
     const frame = new Raster(W, H);
+    const backdrop = new Raster(W, H);
+    buildRoom(backdrop, false);
     // Bounding boxes per object, so hover outlines only scan what they need
     const boxes: Record<number, [number, number, number, number]> = {};
     for (let y = 0; y < H; y++)
@@ -99,7 +112,7 @@ export default function RoomCanvas({ scale }: { scale: number }) {
         b[2] = Math.max(b[2], x);
         b[3] = Math.max(b[3], y);
       }
-    return { base, frame, boxes, night: bakeLights(nightLights()), day: bakeLights(dayLights()) };
+    return { base, frame, backdrop, boxes, night: bakeLights(nightLights()), day: bakeLights(dayLights()) };
   }, []);
 
   useEffect(() => {
@@ -127,23 +140,41 @@ export default function RoomCanvas({ scale }: { scale: number }) {
     const walk = createWalker();
     const marker = character.current!;
     let lastPose: ReturnType<typeof walk> | undefined;
-    const { base, frame, boxes, night, day } = scene;
+    const { base, frame, backdrop, boxes, night, day } = scene;
+    let coffeeBefore = false;
+    let coffeeCount = 0;
 
     // Composites one frame: palette, lighting with ordered dither, hover outline
     const render = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const t = now / 1000;
-      const L = env.level;
+      const arrivalAge = arrival.current === null ? Infinity : Math.max(0, (now - arrival.current) / 1000);
+      const welcomeGlow = !motion.matches && arrivalAge < 1.6 ? 0.22 * Math.sin(arrivalAge / 1.6 * Math.PI) : 0;
+      const L = Math.max(env.level, welcomeGlow);
       frame.copyFrom(base);
       const { mode } = getState();
       if (mode === "os" && previousMode === "room") bootStart = t;
       previousMode = mode;
-      drawFrame(frame, t, dt, hover.current, mode === "os" ? t - bootStart : Infinity, motion.matches);
+      const monitorAge = mode === "os" ? t - bootStart : arrivalAge;
+      drawFrame(frame, t, dt, hover.current, monitorAge, motion.matches);
+
+      const cue = objectCue.current;
+      if (cue && mode === "room") {
+        const progress = (now - cue.start) / 380;
+        if (progress < 1) {
+          drawObjectCue(frame, base, backdrop, cue.id, Math.max(0, progress));
+        } else {
+          objectCue.current = null;
+          activate(cue.id);
+        }
+      } else if (cue) {
+        objectCue.current = null;
+      }
 
       const jokeAge = jokeStarted.current === null ? Infinity : now - jokeStarted.current;
       const chuckle = jokeAge >= 0 && jokeAge < 820 ? Math.round(Math.abs(Math.sin(jokeAge / 72)) * 2) : 0;
-      const paused = mode !== "room" || characterHovered.current || jokeStarted.current !== null;
+      const paused = arrival.current === null || mode !== "room" || characterHovered.current || jokeStarted.current !== null;
       const pose = walk(frame, dt, motion.matches, paused, chuckle);
       if (!lastPose || pose.x !== lastPose.x || pose.top !== lastPose.top || pose.bottom !== lastPose.bottom) {
         marker.style.left = `${(pose.x / W) * 100}%`;
@@ -151,6 +182,18 @@ export default function RoomCanvas({ scale }: { scale: number }) {
         marker.style.height = `${((pose.bottom - pose.top + 4) / H) * 100}%`;
         marker.hidden = false;
         lastPose = pose;
+      }
+      if (pose.coffee !== coffeeBefore) {
+        coffeeBefore = pose.coffee;
+        if (!pose.coffee) {
+          onPipVisit(null);
+        } else if (mode === "room" && ++coffeeCount % 2 === 1) {
+          const bounds = c.getBoundingClientRect();
+          onPipVisit({
+            x: bounds.left + (pose.x + 32) / W * bounds.width,
+            y: bounds.top + (pose.top - 10) / H * bounds.height,
+          });
+        }
       }
       const idx = frame.idx;
       for (let y = 0; y < H; y++) {
@@ -214,7 +257,7 @@ export default function RoomCanvas({ scale }: { scale: number }) {
 
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [scene]);
+  }, [scene, onPipVisit]);
 
   // Finds the object under the pointer, with a 1px forgiveness radius
   const pick = (e: React.PointerEvent | React.MouseEvent) => {
@@ -252,7 +295,12 @@ export default function RoomCanvas({ scale }: { scale: number }) {
           if (id !== hover.current) {
             hover.current = id;
             const o = OBJECTS[id];
-            setState({ hint: o ? `${o.name} · ${o.hint}` : null });
+            if (id === OBJ.KITEBOARD && !kiteIntroduced.current) {
+              kiteIntroduced.current = true;
+              setState({ hint: "Pip · That kiteboard opens hobbies and interests" });
+            } else {
+              setState({ hint: o ? `${o.name} · ${o.hint}` : null });
+            }
             canvas.current!.style.cursor = id ? "var(--cursor-pointer)" : "";
           }
         }}
@@ -263,7 +311,14 @@ export default function RoomCanvas({ scale }: { scale: number }) {
         }}
         onClick={(e) => {
           const id = pick(e);
-          if (id) activate(id);
+          if (!id) return;
+          const animated = id === OBJ.CABINET || id === OBJ.BLUEPRINT || id === OBJ.KITEBOARD;
+          if (animated && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            objectCue.current = { id, start: performance.now() };
+          } else {
+            objectCue.current = null;
+            activate(id);
+          }
         }}
         role="img"
         aria-label="Pixel-art workshop. Open Pip for navigation and room controls."
