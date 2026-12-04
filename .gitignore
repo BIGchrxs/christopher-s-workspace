@@ -1,3 +1,13 @@
 node_modules
 .next
 out
+
+# Generated TypeScript files
+next-env.d.ts
+*.tsbuildinfo
+
+# Local configuration and credentials
+.env*
+!.env.example
+.vercel/
+.aws/
