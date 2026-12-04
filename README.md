@@ -3,8 +3,9 @@
 Portfolio of Christopher Graham, Full-Stack Technical Solutions Architect at Inhouse and Founder & MD of Nimbrial.
 
 The site is a hand-built **isometric pixel-art workshop**: a dark, ambient wooden room with fairy lights, a tool
-pegboard, corkboard, modern desk setup, a floor-standing desk lamp, a Claude figurine and a small bonsai on the black cabinet. Scroll down from the welcome page to reveal the room. The whole
-portfolio lives inside the **retro computer**: click it and it boots ChrisOS.
+pegboard, corkboard, a modern desk setup, a floor-standing desk lamp, a Claude figurine, and a small bonsai on
+the black cabinet. Scroll down from the welcome page to reveal the room. Click the **monitor** to open ChrisOS
+and explore the portfolio.
 
 ## My tech stack
 
@@ -30,7 +31,7 @@ npm run build      # static export to /out
 | Object | What it does |
 | --- | --- |
 | Computer | Boots ChrisOS |
-| Lamp (pull chord) | Lights on/off: the room and the OS switch theme |
+| Floor-standing lamp | Switches the room and ChrisOS between light and dark themes |
 | Filing cabinet | Projects |
 | Pegboard | My stack |
 | IDA blueprint on the bench | Flagship build |
@@ -40,7 +41,8 @@ npm run build      # static export to /out
 | Server rack | System monitor |
 | Toolbox | Terminal |
 | Sakura bonsai | Petal burst |
-| Duotone kiteboard | Hobbies and interests |
+| Blue 2026 Duotone TS Big Air SLS | Opens Hobbies & Interests |
+| Christopher | Hover, tap, or press Enter while focused to hear a coding dad joke |
 
 Open Pip for accessible shortcuts to room objects and apps. Drag Pip or use the arrow keys while Pip is focused to move the guide.
 
@@ -53,11 +55,10 @@ Night mode uses the blue error-dialog look; lights-on mode uses the one-bit grey
 
 ## How the pixel art works
 
-Nothing is an image file. `lib/pixel/raster.ts` is a tiny indexed-colour rasteriser (isometric boxes, wall and
-floor quads, Bresenham lines, a 3x5 pixel font) that draws into a 400x260 buffer. `lib/pixel/room.ts` draws the
-room; `lib/pixel/palette.ts` holds a night and a lamp-on colour for every palette index. `RoomCanvas.tsx` composites
-each frame with baked light pools (ordered dither), animates the screen, LEDs, fairy lights, steam and petals, and
-outlines whatever you hover. The canvas is scaled by whole numbers so every pixel stays square.
+[The rasterizer](lib/pixel/raster.ts) draws the isometric scene into a 400 × 284 indexed-colour buffer.
+[The room renderer](components/room/RoomCanvas.tsx) applies day and night lighting, animates the screen,
+lights, petals, and walking character, and outlines interactive objects on hover. Pip and the vintage cursors
+use PNG assets in [public](public).
 
 ## Editing
 
