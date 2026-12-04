@@ -6,8 +6,9 @@ import { animate } from "animejs";
 import { W, H, OBJ } from "@/lib/pixel/room";
 import { iso } from "@/lib/pixel/raster";
 import { useStore, bootComputer } from "@/lib/state";
-import RoomCanvas from "./room/RoomCanvas";
+import RoomCanvas, { type PipVisit } from "./room/RoomCanvas";
 import PipGuide from "./room/PipGuide";
+import RoomPresets from "./room/RoomPresets";
 import { PixelIcon } from "./os/icons";
 
 const OS = dynamic(() => import("./os/OS"), { ssr: false });
@@ -28,7 +29,9 @@ function fitScale() {
 export default function Shell() {
   const mode = useStore((s) => s.mode);
   const light = useStore((s) => s.light);
+  const preset = useStore((s) => s.roomPreset);
   const hint = useStore((s) => s.hint);
+  const [keysTaken, setKeysTaken] = useState(false);
   const [roomVisible, setRoomVisible] = useState(false);
   const journey = useRef<HTMLDivElement>(null);
   const roomHeading = useRef<HTMLHeadingElement>(null);
@@ -36,7 +39,7 @@ export default function Shell() {
   const [scale, setScale] = useState(3);
   const [showOS, setShowOS] = useState(false);
   const camera = useRef<{ x: number; y: number; zoom: number } | null>(null);
-  const [pipVisit, setPipVisit] = useState<{ x: number; y: number } | null>(null);
+  const [pipVisit, setPipVisit] = useState<PipVisit | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   const roomInteraction = useRef<((id: number) => void) | null>(null);
@@ -53,7 +56,7 @@ export default function Shell() {
     const viewport = track.firstElementChild!;
     const update = () => {
       const distance = Math.max(1, track.offsetHeight - viewport.clientHeight);
-      const progress = Math.max(0, Math.min(1, -track.getBoundingClientRect().top / distance));
+      const progress = keysTaken ? Math.max(0, Math.min(1, -track.getBoundingClientRect().top / distance)) : 0;
       track.style.setProperty("--turn", String(progress * 180) + "deg");
       setRoomVisible(progress >= 0.5);
     };
@@ -64,15 +67,26 @@ export default function Shell() {
       removeEventListener("scroll", update);
       removeEventListener("resize", update);
     };
-  }, []);
+  }, [keysTaken]);
 
-  const enterRoom = () => {
+  const scrollIntoRoom = () => {
     const track = journey.current!;
-    focusOnReveal.current = true;
     window.scrollTo({
       top: track.getBoundingClientRect().top + scrollY + track.offsetHeight - track.firstElementChild!.clientHeight,
       behavior: matchMedia("(prefers-reduced-motion: reduce), (max-width: 760px)").matches ? "auto" : "smooth",
     });
+  };
+
+  useEffect(() => {
+    if (!keysTaken || !focusOnReveal.current) return;
+    const frame = requestAnimationFrame(scrollIntoRoom);
+    return () => cancelAnimationFrame(frame);
+  }, [keysTaken]);
+
+  const takeKeys = () => {
+    focusOnReveal.current = true;
+    if (keysTaken) scrollIntoRoom();
+    else setKeysTaken(true);
   };
 
   useEffect(() => {
@@ -141,19 +155,25 @@ export default function Shell() {
 
   return (
     <>
-      <div className="room-journey" ref={journey}>
+      <div className="room-journey" data-keys-taken={keysTaken} ref={journey}>
         <div className="room-viewport" data-revealed={roomVisible}>
           <section className="welcome-face" inert={roomVisible} aria-labelledby="welcome-title">
-            <div className="welcome-content">
-              <p className="welcome-kicker">CHRISTOPHER GRAHAM &middot; PORTFOLIO</p>
-              <h1 id="welcome-title">Welcome to<br />my workshop.</h1>
-              <p>Explore the projects, tools and ideas behind my work.</p>
-              <button className="px-btn fill welcome-enter" onClick={enterRoom}>
-                Enter the room <span aria-hidden="true">&darr;</span>
+            <div className="welcome-content welcome-with-pip">
+              <div className="welcome-pip-art" aria-hidden="true">
+                <span className="pip-figure"><img src="/brand/pip-body.png" width="56" height="56" alt="" draggable={false} /></span>
+              </div>
+              <div className="welcome-pip-dialogue">
+                <p className="welcome-kicker">Christopher Graham &middot; Portfolio</p>
+                <h1 id="welcome-title">Hi, I&apos;m Pip!</h1>
+                <p>Christopher left you the keys to his workshop. Come on in.</p>
+              </div>
+              <button type="button" className="px-btn fill welcome-enter welcome-keys" onClick={takeKeys}>
+                <span className="welcome-key-icons" aria-hidden="true"><PixelIcon name="key" size={27} /><PixelIcon name="key" size={22} /></span>
+                {keysTaken ? "Use the keys" : "Take the keys"}
               </button>
             </div>
           </section>
-          <div className="shell room-face is-ready" inert={!roomVisible || mode === "os"}>
+          <div className="shell room-face is-ready" data-preset={preset} inert={!roomVisible || mode === "os"}>
             <header className="hud-top">
               <div className="brand">
                 <PixelIcon name="ghost" size={22} />
@@ -163,6 +183,7 @@ export default function Shell() {
                 </div>
               </div>
               <div className="hud-actions">
+                <RoomPresets active={roomVisible && mode === "room"} />
                 <button className={`px-btn ${light ? "on" : ""}`} onClick={() => roomInteraction.current?.(OBJ.LAMP)} aria-pressed={light}>
                   <PixelIcon name="lamp" size={16} /> {light ? "LIGHTS ON" : "LIGHTS OFF"}
                 </button>

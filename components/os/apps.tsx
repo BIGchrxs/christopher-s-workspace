@@ -22,6 +22,11 @@ const interests = [
 export function Interests() {
   return (
     <div className="app">
+      <aside className="kite-forecast" aria-label="Fictional kiteboarding forecast">
+        <p className="big">Cape Town · Wind’s up</p>
+        <p>Laptop can wait.</p>
+        <small>Workshop forecast · fictional</small>
+      </aside>
       <ul className="pillars" role="list">
         {interests.map((interest) => <li key={interest}>{interest}</li>)}
       </ul>
@@ -392,7 +397,7 @@ export function Contact() {
 /* Terminal                                                               */
 /* ------------------------------------------------------------------ */
 
-const APPS: AppId[] = ["projects", "ida", "stack", "about", "timeline", "contact", "monitor", "readme", "flappy-pip"];
+const APPS: AppId[] = ["projects", "ida", "stack", "about", "timeline", "contact", "monitor", "readme", "flappy-pip", "workshop-lab"];
 
 // A small working shell for poking around the portfolio
 export function Terminal({ ctx }: { ctx: Ctx }) {

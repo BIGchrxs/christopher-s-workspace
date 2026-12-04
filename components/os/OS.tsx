@@ -5,6 +5,7 @@ import { animate } from "animejs";
 import { person, projects } from "@/lib/content";
 import { getState, setState, useStore, type AppId } from "@/lib/state";
 import FlappyPip from "./FlappyPip";
+import WorkshopLab from "./WorkshopLab";
 import { toggleLight } from "@/lib/light";
 import { PixelIcon, type IconName } from "./icons";
 import { Readme, Projects, Project, Ida, Stack, About, Timeline, Contact, Interests, Terminal, Monitor, Trash, type Ctx } from "./apps";
@@ -30,6 +31,7 @@ function windowPosition(x: number, y: number, width: number, desktopWidth: numbe
 }
 
 const META: Record<AppId, { title: string; icon: IconName; w: number }> = {
+  "workshop-lab": { title: "WORKSHOP LAB", icon: "toolbox", w: 490 },
   "flappy-pip": { title: "FLAPPY PIP", icon: "ghost", w: 456 },
   interests: { title: "HOBBIES & INTERESTS", icon: "card", w: 380 },
   pip: { title: "PIP ASSISTANT", icon: "ghost", w: 360 },
@@ -49,6 +51,7 @@ const META: Record<AppId, { title: string; icon: IconName; w: number }> = {
 const DESK_LEFT: [AppId, string][] = [
   ["projects", "PROJECTS"],
   ["ida", "IDA"],
+  ["workshop-lab", "WORKSHOP LAB"],
   ["stack", "TOOLS"],
   ["about", "ABOUT"],
   ["timeline", "TIMELINE"],
@@ -67,6 +70,8 @@ const BIOS = ["CHRIS-BIOS V2.6  (C) 2026 CHRISTOPHER'S WORKSHOP", "CPU: CAFFEINE
 // Renders an app's contents
 function AppBody({ win, ctx }: { win: Win; ctx: Ctx }) {
   switch (win.app) {
+    case "workshop-lab":
+      return <WorkshopLab />;
     case "flappy-pip":
       return <FlappyPip />;
     case "interests":

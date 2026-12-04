@@ -4,7 +4,7 @@ Portfolio of Christopher Graham, Full-Stack Technical Solutions Architect at Inh
 
 The site is a hand-built **isometric pixel-art workshop**: a dark, ambient wooden room with fairy lights, a tool
 pegboard, corkboard, a modern desk setup, a floor-standing desk lamp, a Claude figurine, and a small bonsai on
-the black cabinet. Scroll down from the welcome page to reveal the room. Click the **monitor** to open ChrisOS
+the black cabinet. Take the keys from Pip on the welcome screen to reveal the room. Click the **monitor** to open ChrisOS
 and explore the portfolio.
 
 ## My tech stack
@@ -41,12 +41,15 @@ npm run build      # static export to /out
 | "Let's build" sign | Contact |
 | Nimbrial poster | About |
 | Server rack | System monitor |
-| Toolbox | Terminal |
+| Toolbox | Christopher opens a drawer and pulls out a random tool |
+| Smart-X sensor bench | Try a simulated sensor reading pipeline |
 | Sakura bonsai | Petal burst |
 | Blue 2026 Duotone TS Big Air SLS | Opens Hobbies & Interests |
 | Christopher | Hover, tap, or press Enter while focused to hear a coding dad joke |
 
 Christopher walks over to interact with room objects. Open Pip for accessible shortcuts or a short conversation. Drag Pip or use the arrow keys while Pip is focused to move the guide.
+
+Use **Room presets** to choose Daylight, Late-night build, or Cape Town rain. Rain sound is opt-in.
 
 ## ChrisOS
 

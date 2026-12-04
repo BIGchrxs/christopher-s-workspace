@@ -24,6 +24,8 @@ export const OBJ = {
   COFFEE: 16,
   LAPTOP: 17,
   PIP: 18,
+  CLAUDE: 19,
+  LAB_BENCH: 20,
 } as const;
 
 // Seeded random so the art is identical every load
@@ -251,8 +253,13 @@ function bench(r: Raster) {
   const [d0, d1] = iso(26, 16, 28);
   r.line(c0, c1, d0, d1, C.BP_LINE, OBJ.BLUEPRINT);
   isoBox(r, 38, 4, 28, 4, 13, 3, { top: C.BP_LINE, left: C.BLUEPRINT, right: C.BLUEPRINT, line: C.LINE }, OBJ.BLUEPRINT);
-  // Vise
-  isoBox(r, 52, 6, 28, 7, 8, 5, { top: C.METAL_T, left: C.METAL_L, right: C.METAL_R, line: C.LINE });
+  // Smart-X sensor rig beside the blueprint.
+  const id = OBJ.LAB_BENCH;
+  isoBox(r, 53, 5, 28, 8, 10, 4, { top: C.METAL_T, left: C.METAL_L, right: C.CHAR_T, line: C.LINE }, id);
+  isoBox(r, 53, 5, 32, 3, 10, 6, { top: C.METAL_T, left: C.CHAR_L, right: C.CHAR_R, line: C.LINE }, id);
+  wallX(r, 56, 6, 14, 34, 37, C.SCREEN, id);
+  r.line(...iso(56, 7, 35), ...iso(56, 12, 35), C.LED, id);
+  r.px(...iso(60, 9, 32), C.AMBER, id);
 }
 //-----------//
 
@@ -309,6 +316,40 @@ function toolbox(r: Raster) {
   for (const x of [84, 101]) {
     const [w0, w1] = iso(x, 16, 1);
     r.disc(w0, w1, 1, C.BLACK);
+  }
+}
+//-----------//
+
+export function drawToolboxDrawer(r: Raster, amount: number) {
+  const extension = Math.round(amount * 8);
+  if (!extension) return;
+  const id = OBJ.TOOLBOX;
+  const front = 16 + extension;
+  isoBox(r, 84, 16, 13, 18, extension, 6, { top: C.CHAR_R, left: C.METAL_L, right: C.METAL_R, line: C.LINE }, id);
+  if (extension >= 3) {
+    r.line(...iso(87, 17, 19), ...iso(99, front - 2, 19), C.CORK, id);
+  }
+  r.line(...iso(90, front, 16), ...iso(96, front, 16), C.PAPER, id);
+}
+
+export const toolboxItems = ["Wrench", "Tape measure", "Flashlight", "Safety glasses", "Socket driver"] as const;
+
+export function drawToolboxItem(r: Raster, x: number, y: number, item: typeof toolboxItems[number]) {
+  if (item === "Tape measure") {
+    r.rect(x - 3, y - 4, 6, 5, C.AMBER);
+    r.line(x + 2, y, x + 7, y + 2, C.PAPER);
+  } else if (item === "Flashlight") {
+    r.rect(x - 3, y - 2, 7, 4, C.METAL_T);
+    r.rect(x + 3, y - 3, 3, 6, C.BULB);
+  } else if (item === "Safety glasses") {
+    r.rect(x - 5, y - 2, 4, 4, C.GLARE);
+    r.rect(x + 1, y - 2, 4, 4, C.GLARE);
+    r.line(x - 1, y, x + 1, y, C.METAL_T);
+  } else {
+    r.line(x - 4, y + 3, x + 4, y - 4, C.GRAY);
+    r.line(x - 3, y + 3, x + 4, y - 3, C.PAPER);
+    if (item === "Wrench") r.line(x + 2, y - 5, x + 6, y - 2, C.METAL_T);
+    else r.rect(x - 5, y + 1, 4, 4, C.CORK);
   }
 }
 //-----------//
@@ -495,6 +536,8 @@ function kiteboard(r: Raster) {
 }
 //-----------//
 
+export const CLAUDE_SHELF_POSITION = iso(6, 74, 70);
+
 // Floating shelf with books and a speaker
 function shelf(r: Raster) {
   isoBox(r, 0, 34, 68, 10, 46, 2, { top: C.WOOD_T, left: C.WOOD_L, right: C.WOOD_R, line: C.LINE });
@@ -515,13 +558,14 @@ function shelf(r: Raster) {
   r.disc(sp0, sp1, 1, C.METAL_L);
 
   // Terracotta Claude figurine on the empty end of the shelf.
-  const [clawX, clawY] = iso(6, 74, 70);
-  r.rect(clawX - 5, clawY - 8, 11, 6, C.TERRACOTTA);
-  r.rect(clawX - 7, clawY - 6, 2, 3, C.TERRACOTTA);
-  r.rect(clawX + 6, clawY - 6, 2, 3, C.TERRACOTTA);
-  for (const leg of [-4, -1, 2, 5]) r.rect(clawX + leg, clawY - 2, 1, 2, C.TERRACOTTA);
-  r.rect(clawX - 3, clawY - 7, 1, 2, C.LINE);
-  r.rect(clawX + 3, clawY - 7, 1, 2, C.LINE);
+  const [clawX, clawY] = CLAUDE_SHELF_POSITION;
+  const id = OBJ.CLAUDE;
+  r.rect(clawX - 5, clawY - 8, 11, 6, C.TERRACOTTA, id);
+  r.rect(clawX - 7, clawY - 6, 2, 3, C.TERRACOTTA, id);
+  r.rect(clawX + 6, clawY - 6, 2, 3, C.TERRACOTTA, id);
+  for (const leg of [-4, -1, 2, 5]) r.rect(clawX + leg, clawY - 2, 1, 2, C.TERRACOTTA, id);
+  r.rect(clawX - 3, clawY - 7, 1, 2, C.LINE, id);
+  r.rect(clawX + 3, clawY - 7, 1, 2, C.LINE, id);
 }
 //-----------//
 
@@ -731,6 +775,15 @@ export function dayLights(): Light[] {
   ];
 }
 //-----------//
+
+// The laptop stays on a separate light channel from the room and floor lamp.
+export function laptopLights(): Light[] {
+  const [x, y] = iso(18, 85, 24);
+  return [
+    { x, y, r: 29, c: [74, 170, 255], k: 0.9 },
+    { x: x + 7, y: y + 9, r: 25, c: [61, 138, 248], k: 0.42 },
+  ];
+}
 
 // Bakes light sources into a per-pixel RGB add map
 export function bakeLights(lights: Light[]) {

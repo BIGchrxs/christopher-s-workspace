@@ -2,11 +2,13 @@
 
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 import { bootComputer } from "@/lib/state";
+import type { PipVisit } from "./RoomCanvas";
 import { OBJ } from "@/lib/pixel/room";
 
 const destinations = [
   [OBJ.COMPUTER, "Open ChrisOS"],
   [OBJ.PIP, "Talk to Christopher"],
+  [OBJ.CLAUDE, "Read Claude’s sign"],
   [OBJ.LAPTOP, "Toggle laptop lid"],
   [OBJ.COFFEE, "Knock over the coffee"],
   [OBJ.CABINET, "Browse projects"],
@@ -17,7 +19,8 @@ const destinations = [
   [OBJ.KITEBOARD, "Hobbies and interests"],
   [OBJ.NEON, "Get in touch"],
   [OBJ.RACK, "System monitor"],
-  [OBJ.TOOLBOX, "Open terminal"],
+  [OBJ.LAB_BENCH, "Try the sensor bench"],
+  [OBJ.TOOLBOX, "Open the toolbox"],
   [OBJ.LAMP, "Switch theme"],
   [OBJ.BONSAI, "Shake the bonsai"],
 ] as const;
@@ -36,7 +39,7 @@ const arrowSteps: Partial<Record<string, readonly [number, number]>> = {
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
 export default function PipGuide({ visit, onRoomInteraction }: {
-  visit: { x: number; y: number } | null;
+  visit: PipVisit | null;
   onRoomInteraction: (id: number) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -111,7 +114,7 @@ export default function PipGuide({ visit, onRoomInteraction }: {
         button.current?.focus();
       }
     }}>
-      <div className="pip-guide-anchor" data-visiting={visiting} style={{
+      <div className="pip-guide-anchor" data-visiting={visiting} data-torch={visiting && visit?.torch === true} style={{
         left: `${shownPosition.x * 100}%`,
         top: `${shownPosition.y * 100}%`,
         transform: `translate(${-shownPosition.x * 100}%, ${-shownPosition.y * 100}%)`,
@@ -145,6 +148,7 @@ export default function PipGuide({ visit, onRoomInteraction }: {
           <span className="pip-direction" aria-hidden="true">
             <span className="pip-figure"><img src="/brand/pip-body.png" width="56" height="56" alt="" draggable={false} /></span>
           </span>
+          {visiting && visit?.torch && <span className="pip-torch" aria-hidden="true" />}
           <span className="pip-guide-label">Pip</span>
         </button>
         <span id={moveHintId} hidden>Drag Pip or use the arrow keys to move. Activate Pip to open the workshop guide.</span>
@@ -155,6 +159,10 @@ export default function PipGuide({ visit, onRoomInteraction }: {
               setOpen(false);
               bootComputer("flappy-pip");
             }}>Play Flappy Pip</button>
+            <button type="button" className="btn" onClick={() => {
+              setOpen(false);
+              bootComputer("terminal");
+            }}>Open terminal</button>
             {destinations.map(([id, label]) => (
               <button type="button" key={id} className="btn" onClick={() => {
                 onRoomInteraction(id);

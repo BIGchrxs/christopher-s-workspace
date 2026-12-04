@@ -4,17 +4,20 @@ import { useSyncExternalStore } from "react";
 
 // Shared app state for the room, the computer and the lights
 
-export type AppId = "projects" | "project" | "ida" | "stack" | "about" | "timeline" | "contact" | "terminal" | "monitor" | "trash" | "readme" | "pip" | "interests" | "flappy-pip";
+export type AppId = "projects" | "project" | "ida" | "stack" | "about" | "timeline" | "contact" | "terminal" | "monitor" | "trash" | "readme" | "pip" | "interests" | "flappy-pip" | "workshop-lab";
+
+export type RoomPreset = "daylight" | "late-night" | "rain";
 
 type State = {
   mode: "room" | "os";
   boot: AppId | null;
   light: boolean;
+  roomPreset: RoomPreset;
   ready: boolean;
   hint: string | null;
 };
 
-let state: State = { mode: "room", boot: null, light: false, ready: false, hint: null };
+let state: State = { mode: "room", boot: null, light: false, roomPreset: "late-night", ready: false, hint: null };
 const listeners = new Set<() => void>();
 
 // Animated light level: 0 night, 1 lamp on. Read inside the render loop.

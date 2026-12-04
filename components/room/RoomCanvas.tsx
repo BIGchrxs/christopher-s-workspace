@@ -4,10 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { coffeePosition, createWalker, drawMug, type WalkOrder } from "@/lib/pixel/walker";
 import { Raster } from "@/lib/pixel/raster";
 import { C, NIGHT_RGB, DAY_RGB, EMISSIVE } from "@/lib/pixel/palette";
-import { W, H, OBJ, buildRoom, drawFrame, drawObjectCue, drawLaptop, bakeLights, nightLights, dayLights, burstPetals } from "@/lib/pixel/room";
+import { W, H, OBJ, CLAUDE_SHELF_POSITION, buildRoom, drawFrame, drawObjectCue, drawLaptop, drawToolboxDrawer, drawToolboxItem, toolboxItems, bakeLights, nightLights, dayLights, laptopLights, burstPetals } from "@/lib/pixel/room";
 import { env, getState, setState, bootComputer, type AppId } from "@/lib/state";
 import { NIMBRIAL_MARK } from "@/lib/pixel/nimbrial";
 import { toggleLight } from "@/lib/light";
+
+export type PipVisit = { x: number; y: number; torch?: boolean };
 
 // What each object in the room is and what clicking it does
 export const OBJECTS: Record<number, { name: string; hint: string; app?: AppId; act?: "computer" | "light" | "petals" }> = {
@@ -23,8 +25,10 @@ export const OBJECTS: Record<number, { name: string; hint: string; app?: AppId; 
   [OBJ.RACK]: { name: "Server rack", hint: "System monitor", app: "monitor" },
   [OBJ.KITEBOARD]: { name: "2026 Duotone TS Big Air SLS", hint: "Hobbies and interests", app: "interests" },
   [OBJ.COFFEE]: { name: "Coffee mug", hint: "Knock it off the desk" },
+  [OBJ.CLAUDE]: { name: "Claude figurine", hint: "See what Claude has to say" },
   [OBJ.LAPTOP]: { name: "Laptop", hint: "Open or close the lid" },
-  [OBJ.TOOLBOX]: { name: "Toolbox", hint: "Open the terminal", app: "terminal" },
+  [OBJ.TOOLBOX]: { name: "Toolbox", hint: "See what Christopher pulls out" },
+  [OBJ.LAB_BENCH]: { name: "Smart-X sensor bench", hint: "Send a sample sensor reading", app: "workshop-lab" },
 };
 
 // Runs an object's action
@@ -54,8 +58,10 @@ const approaches: Record<number, { point: readonly [number, number]; facing: num
   [OBJ.BLUEPRINT]: { point: [37, 26], facing: 1 },
   [OBJ.RACK]: { point: [25, 22], facing: 1 },
   [OBJ.KITEBOARD]: { point: [16, 136], facing: -1 },
-  [OBJ.TOOLBOX]: { point: [56, 27], facing: 1 },
+  [OBJ.TOOLBOX]: { point: [88, 27], facing: 1 },
+  [OBJ.LAB_BENCH]: { point: [57, 26], facing: 1 },
   [OBJ.COFFEE]: { point: [43, 99], facing: -1 },
+  [OBJ.CLAUDE]: { point: [42, 75], facing: -1 },
   [OBJ.LAPTOP]: { point: [42, 87], facing: -1 },
   [OBJ.PIP]: { point: [72, 72], facing: 1 },
 };
@@ -68,6 +74,15 @@ const deskChat: Dialogue[] = [
 const pipChat: Dialogue[] = [
   { speaker: "Pip", text: "What are we working on today?" },
   { speaker: "Christopher", text: "The portfolio. You’re already the star of the game." },
+];
+
+const torchChat: Dialogue[] = [
+  { speaker: "Pip", text: "I brought a torch." },
+  { speaker: "Christopher", text: "Thanks, Pip. I can find the keyboard again." },
+];
+const jokeChat: Dialogue[] = [
+  { speaker: "Christopher", text: "I’m running out of material." },
+  { speaker: "Pip", text: "I put in a feature request." },
 ];
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16 - 0.5);
@@ -90,7 +105,7 @@ export default function RoomCanvas({ scale, revealed, onPipVisit, interactionRef
   scale: number;
   revealed: boolean;
   interactionRef: React.RefObject<((id: number) => void) | null>;
-  onPipVisit: (point: { x: number; y: number } | null) => void;
+  onPipVisit: (point: PipVisit | null) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const hover = useRef(0);
@@ -104,7 +119,11 @@ export default function RoomCanvas({ scale, revealed, onPipVisit, interactionRef
   const character = useRef<HTMLDivElement>(null);
   const [joke, setJoke] = useState("");
   const [dialogue, setDialogue] = useState<Dialogue | null>(null);
+  const [claudeSign, setClaudeSign] = useState(false);
+  const [foundTool, setFoundTool] = useState<string | null>(null);
   const lastJoke = useRef(-1);
+  const jokesHeard = useRef(0);
+  const queuedJokeChat = useRef(false);
   const characterHovered = useRef(false);
   const jokeStarted = useRef<number | null>(null);
   const dismissJoke = () => {
@@ -118,6 +137,11 @@ export default function RoomCanvas({ scale, revealed, onPipVisit, interactionRef
 
   const tellJoke = () => {
     if (interactionBusy.current || dialogue) return;
+    if (jokesHeard.current++ === 3) {
+      dismissJoke();
+      queuedJokeChat.current = true;
+      return;
+    }
     const count = codingJokes.length;
     const next = lastJoke.current < 0
       ? Math.floor(Math.random() * count)
@@ -160,7 +184,7 @@ export default function RoomCanvas({ scale, revealed, onPipVisit, interactionRef
       }
       laptop[1] -= 18;
     }
-    return { base, frame, backdrop, boxes, laptopPixels, night: bakeLights(nightLights()), day: bakeLights(dayLights()) };
+    return { base, frame, backdrop, boxes, laptopPixels, night: bakeLights(nightLights()), day: bakeLights(dayLights()), laptopGlow: bakeLights(laptopLights()) };
   }, []);
 
   useEffect(() => {
@@ -188,9 +212,13 @@ export default function RoomCanvas({ scale, revealed, onPipVisit, interactionRef
     const walk = createWalker();
     const marker = character.current!;
     let lastPose: ReturnType<typeof walk> | undefined;
-    const { base, frame, backdrop, boxes, laptopPixels, night, day } = scene;
+    const { base, frame, backdrop, boxes, laptopPixels, night, day, laptopGlow } = scene;
     let pending: { id: number; order: WalkOrder; reached: number | null; handoff: number | null } | null = null;
     let spillingSince = -Infinity;
+    let toolIndex = -1;
+    let showingToolSince: number | null = null;
+    let signUntil: number | null = null;
+    let previousLight = getState().light;
     let lid = { from: 0, to: 0, since: -Infinity };
     let conversation: { lines: Dialogue[]; since: number; line: number; pause: boolean } | null = null;
 
@@ -199,13 +227,14 @@ export default function RoomCanvas({ scale, revealed, onPipVisit, interactionRef
       return lid.from + (lid.to - lid.from) * (1 - (1 - t) ** 3);
     };
 
-    const speak = (lines: Dialogue[], now: number, x: number, top: number, pause: boolean) => {
+    const speak = (lines: Dialogue[], now: number, x: number, top: number, pause: boolean, torch = false) => {
       conversation = { lines, since: now, line: 0, pause };
       setDialogue(lines[0]);
       const bounds = c.getBoundingClientRect();
       onPipVisit({
         x: bounds.left + (x + 42) / W * bounds.width,
         y: bounds.top + (top - 6) / H * bounds.height,
+        torch,
       });
     };
 
@@ -214,6 +243,10 @@ export default function RoomCanvas({ scale, revealed, onPipVisit, interactionRef
       if (!destination || getState().mode !== "room") return;
       pending = { id, order: { route: [aisle, destination.point], facing: destination.facing }, reached: null, handoff: null };
       interactionBusy.current = true;
+      if (showingToolSince !== null) {
+        showingToolSince = null;
+        setFoundTool(null);
+      }
       if (conversation) {
         conversation = null;
         setDialogue(null);
@@ -232,7 +265,13 @@ export default function RoomCanvas({ scale, revealed, onPipVisit, interactionRef
       const welcomeGlow = !motion.matches && arrivalAge < 1.6 ? 0.22 * Math.sin(arrivalAge / 1.6 * Math.PI) : 0;
       const L = Math.max(env.level, welcomeGlow);
       frame.copyFrom(base);
-      const { mode } = getState();
+      const { mode, light } = getState();
+      const lampWentOut = previousLight && !light;
+      previousLight = light;
+      if (signUntil !== null && (now >= signUntil || mode !== "room" || arrival.current === null)) {
+        signUntil = null;
+        setClaudeSign(false);
+      }
       if (mode === "os" && previousMode === "room") bootStart = t;
       previousMode = mode;
       const monitorAge = mode === "os" ? t - bootStart : arrivalAge;
@@ -255,6 +294,7 @@ export default function RoomCanvas({ scale, revealed, onPipVisit, interactionRef
       }
 
       const opening = lidAt(now);
+      const laptopLevel = opening * (1 - L);
       if (opening > 0) {
         for (const index of laptopPixels) {
           frame.idx[index] = backdrop.idx[index];
@@ -279,6 +319,14 @@ export default function RoomCanvas({ scale, revealed, onPipVisit, interactionRef
         }
       }
 
+      if (showingToolSince !== null && (now - showingToolSince >= 2900 || mode !== "room")) {
+        showingToolSince = null;
+        setFoundTool(null);
+      }
+      const toolAge = showingToolSince === null ? Infinity : now - showingToolSince;
+      if (toolAge < 2900) {
+        drawToolboxDrawer(frame, motion.matches ? 1 : Math.max(0, Math.min(1, (2900 - toolAge) / 300)));
+      }
       const active = pending;
       if (active?.handoff !== null && active?.handoff !== undefined) {
         const close = Math.max(0, 1 - (now - active.handoff) / 260);
@@ -286,12 +334,15 @@ export default function RoomCanvas({ scale, revealed, onPipVisit, interactionRef
       }
       const jokeAge = jokeStarted.current === null ? Infinity : now - jokeStarted.current;
       const chuckle = !active && jokeAge >= 0 && jokeAge < 820 ? Math.round(Math.abs(Math.sin(jokeAge / 72)) * 2) : 0;
-      const paused = arrival.current === null || mode !== "room" || characterHovered.current || jokeStarted.current !== null || !!conversation?.pause;
+      const paused = arrival.current === null || mode !== "room" || characterHovered.current || jokeStarted.current !== null || !!conversation?.pause || showingToolSince !== null;
       const pose = walk(frame, dt, motion.matches, paused, chuckle, active?.order ?? null, coffeeAvailable);
+      if (showingToolSince !== null && toolIndex >= 0) {
+        drawToolboxItem(frame, pose.x + 10, pose.bottom - 21, toolboxItems[toolIndex]);
+      }
       if (active && (pose.arrived || motion.matches)) {
         const reached = active.reached ??= now;
         const age = Math.max(0, now - reached);
-        const animated = active.id === OBJ.CABINET || active.id === OBJ.BLUEPRINT || active.id === OBJ.KITEBOARD;
+        const animated = active.id === OBJ.CABINET || active.id === OBJ.BLUEPRINT || active.id === OBJ.KITEBOARD || active.id === OBJ.TOOLBOX;
         if (active.handoff !== null || motion.matches || age >= (animated ? 360 : 220)) {
           if (active.id === OBJ.CABINET && active.handoff === null && !motion.matches) {
             active.handoff = now;
@@ -300,7 +351,16 @@ export default function RoomCanvas({ scale, revealed, onPipVisit, interactionRef
           } else {
             pending = null;
             interactionBusy.current = false;
-            if (active.id === OBJ.COFFEE) spillingSince = now;
+            if (active.id === OBJ.CLAUDE) {
+              setClaudeSign(true);
+              signUntil = now + 4200;
+            } else if (active.id === OBJ.TOOLBOX) {
+              toolIndex = toolIndex < 0
+                ? Math.floor(Math.random() * toolboxItems.length)
+                : (toolIndex + 1 + Math.floor(Math.random() * (toolboxItems.length - 1))) % toolboxItems.length;
+              showingToolSince = now;
+              setFoundTool(toolboxItems[toolIndex]);
+            } else if (active.id === OBJ.COFFEE) spillingSince = now;
             else if (active.id === OBJ.LAPTOP) {
               const to = lid.to ? 0 : 1;
               lid = { from: motion.matches ? to : opening, to, since: now };
@@ -309,7 +369,8 @@ export default function RoomCanvas({ scale, revealed, onPipVisit, interactionRef
             } else activate(active.id);
           }
         } else if (animated) {
-          drawObjectCue(frame, base, backdrop, active.id, age / 360);
+          if (active.id === OBJ.TOOLBOX) drawToolboxDrawer(frame, age / 360);
+          else drawObjectCue(frame, base, backdrop, active.id, age / 360);
         }
       }
       if (!lastPose || pose.x !== lastPose.x || pose.top !== lastPose.top || pose.bottom !== lastPose.bottom) {
@@ -318,6 +379,13 @@ export default function RoomCanvas({ scale, revealed, onPipVisit, interactionRef
         marker.style.height = `${((pose.bottom - pose.top + 4) / H) * 100}%`;
         marker.hidden = false;
         lastPose = pose;
+      }
+      if (mode === "room" && arrival.current !== null) {
+        if (lampWentOut && opening > 0.72) speak(torchChat, now, pose.x, pose.top, true, true);
+        else if (queuedJokeChat.current && !conversation && !pending) {
+          queuedJokeChat.current = false;
+          speak(jokeChat, now, pose.x, pose.top, true);
+        }
       }
       if (pose.coffee && !coffeeBefore && !conversation && mode === "room" && ++coffeeCount % 2 === 1) {
         speak(deskChat, now, pose.x, pose.top, false);
@@ -346,9 +414,9 @@ export default function RoomCanvas({ scale, revealed, onPipVisit, interactionRef
           } else if (!EMISSIVE.has(p)) {
             const li = i * 3;
             const th = BAYER[(y & 3) * 4 + (x & 3)] * 22;
-            const ar = night[li] * (1 - L) + day[li] * L;
-            const ag = night[li + 1] * (1 - L) + day[li + 1] * L;
-            const ab = night[li + 2] * (1 - L) + day[li + 2] * L;
+            const ar = night[li] * (1 - L) + day[li] * L + laptopGlow[li] * laptopLevel;
+            const ag = night[li + 1] * (1 - L) + day[li + 1] * L + laptopGlow[li + 1] * laptopLevel;
+            const ab = night[li + 2] * (1 - L) + day[li + 2] * L + laptopGlow[li + 2] * laptopLevel;
             r += Math.floor((ar + th) / 22) * 22 * 0.55;
             g += Math.floor((ag + th) / 22) * 22 * 0.55;
             b += Math.floor((ab + th) / 22) * 22 * 0.55;
@@ -449,6 +517,13 @@ export default function RoomCanvas({ scale, revealed, onPipVisit, interactionRef
         role="img"
         aria-label="Pixel-art workshop. Open Pip for navigation and room controls."
       />
+      <div
+        className="claude-sign-anchor"
+        style={{ left: `${CLAUDE_SHELF_POSITION[0] / W * 100}%`, top: `${(CLAUDE_SHELF_POSITION[1] - 8) / H * 100}%` }}
+        role="status"
+      >
+        {claudeSign && <span className="claude-sign">Have you tried reading the error message?</span>}
+      </div>
       <div className="room-character" ref={character} hidden>
         <button
           type="button"
@@ -465,8 +540,8 @@ export default function RoomCanvas({ scale, revealed, onPipVisit, interactionRef
             if (event.key === "Escape") dismissJoke();
           }}
         />
-        <div className={`room-joke ${dialogue || joke ? "is-speaking" : ""}`} role="status">
-          {dialogue ? <><b>{dialogue.speaker}</b> {dialogue.text}</> : joke}
+        <div className={`room-joke ${dialogue || foundTool || joke ? "is-speaking" : ""}`} role="status">
+          {dialogue ? <><b>{dialogue.speaker}</b> {dialogue.text}</> : foundTool ? <><b>Toolbox</b>{foundTool}</> : joke}
         </div>
       </div>
     </div>
