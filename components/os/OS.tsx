@@ -101,18 +101,18 @@ export default function OS() {
 
   // Opens an app window, or focuses it if it is already open
   const open = useCallback((app: AppId, data?: number) => {
+    const nextZ = ++z.current;
     setWins((ws) => {
-      const key = app === "project" ? "project" : app;
+      const key = app;
       const found = ws.find((w) => w.key === key);
-      z.current += 1;
-      if (found) return ws.map((w) => (w.key === key ? { ...w, data, z: z.current } : w));
+      if (found) return ws.map((w) => (w.key === key ? { ...w, data, z: nextZ } : w));
       const n = ws.length;
       const vw = innerWidth;
       const vh = innerHeight;
       const w = Math.min(META[app].w, vw - 24);
       const x = narrow ? 12 : Math.min(vw - w - 20, 150 + n * 34);
       const y = narrow ? Math.min(vh * 0.3, 230) + n * 8 : Math.min(vh - 220, 56 + n * 30);
-      return [...ws, { key, app, data, x, y, z: z.current }];
+      return [...ws, { key, app, data, x, y, z: nextZ }];
     });
   }, [narrow]);
   //-----------//
@@ -161,18 +161,16 @@ export default function OS() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || getState().mode !== "os") return;
-      setWins((ws) => {
-        if (!ws.length) {
-          shutdown();
-          return ws;
-        }
-        const top = ws.reduce((a, b) => (a.z > b.z ? a : b));
-        return ws.filter((w) => w !== top);
-      });
+      if (!wins.length) {
+        shutdown();
+        return;
+      }
+      const top = wins.reduce((a, b) => (a.z > b.z ? a : b));
+      close(top.key);
     };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
-  }, [shutdown]);
+  }, [close, shutdown, wins]);
 
   // Drags a window by its title bar
   const startDrag = (e: React.PointerEvent, key: string) => {

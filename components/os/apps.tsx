@@ -466,7 +466,8 @@ export function Terminal({ ctx }: { ctx: Ctx }) {
     if (input.trim().toLowerCase() === "clear") {
       setLines([]);
     } else {
-      setLines((l) => [...l, "C:\\> " + input, ...run(input), ""]);
+      const output = run(input);
+      setLines((l) => [...l, "C:\\> " + input, ...output, ""]);
     }
     if (input.trim()) setHist((h) => [...h, input]);
     setHi(-1);
