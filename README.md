@@ -51,6 +51,8 @@ Open Pip for accessible shortcuts to room objects and apps. Drag Pip or use the 
 Draggable windows, desktop icons, a ChrisOS menu (lights, close all, shut down), a Nimbrial website shortcut and the Pip assistant, and apps: README, Projects (all 10
 projects, each opens a card with links), IDA blueprint, Tool wall, About, Corkboard, Contact (opens your mail app
 with the message), a working Terminal (`help`, `ls`, `cat 3`, `open ida`, `stack`, `lights`) and a live Monitor.
+Play **Flappy Pip** from the desktop, the README, or Pip's guide. Tap, click, or press Space to fly through the workshop shutters and collect sparks. The best score is saved in your browser.
+
 Night mode uses the blue error-dialog look; lights-on mode uses the one-bit grey desktop.
 
 ## How the pixel art works

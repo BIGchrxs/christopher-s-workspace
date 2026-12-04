@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 
 // Shared app state for the room, the computer and the lights
 
-export type AppId = "projects" | "project" | "ida" | "stack" | "about" | "timeline" | "contact" | "terminal" | "monitor" | "trash" | "readme" | "pip" | "interests";
+export type AppId = "projects" | "project" | "ida" | "stack" | "about" | "timeline" | "contact" | "terminal" | "monitor" | "trash" | "readme" | "pip" | "interests" | "flappy-pip";
 
 type State = {
   mode: "room" | "os";
