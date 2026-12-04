@@ -354,3 +354,31 @@ html[data-theme="light"] .app b, html[data-theme="light"] .app .b { color: var(-
   transform: translate(-50%, -2px) rotate(45deg); background: var(--win-bg);
   border-right: 2px solid var(--win-border); border-bottom: 2px solid var(--win-border);
 }
+
+
+.pip-intro { display: flex; align-items: center; gap: 10px; }
+.pip-intro .pip-figure { flex: 0 0 56px; }
+.pip-intro p { margin: 0; }
+
+.flappy-pip { display: grid; gap: 10px; }
+.flappy-score {
+  display: flex; justify-content: space-between; gap: 12px;
+  font: 11px/1.3 var(--pixel);
+}
+.flappy-flight {
+  position: relative; display: block; width: 100%; touch-action: manipulation;
+  border: 2px solid var(--win-border); background: #101b2c;
+}
+.flappy-flight:focus-visible, .flappy-controls button:focus-visible { outline: 2px solid var(--pink); outline-offset: 2px; }
+.flappy-flight canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.flappy-overlay { position: absolute; inset: 0; display: grid; place-items: center; background: #0c1529a3; color: #fff3d2; }
+.flappy-card {
+  display: grid; gap: 9px; padding: 10px 12px; background: #111d2e;
+  border: 2px solid #e4ae55; box-shadow: 3px 3px #03080f; font: 13px/1.25 var(--pixel);
+}
+.flappy-card span { font: 17px/1.1 var(--vt); }
+.flappy-controls { display: flex; align-items: center; gap: 10px; }
+.flappy-controls p { margin: 0; font-size: 17px; }
+.flappy-controls button { flex: 0 0 auto; min-height: 34px; }
+.flappy-controls button:disabled { opacity: 0.5; cursor: default; }
+.flappy-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState, type PointerEvent } from "react";
+import { bootComputer } from "@/lib/state";
 import { OBJ } from "@/lib/pixel/room";
 import { activate } from "./RoomCanvas";
 
@@ -122,6 +123,10 @@ export default function PipGuide() {
         <section className="pip-guide-panel" id={panelId} hidden={!open} aria-label="Workshop guide">
           <p>Hi, I&apos;m Pip. Click the lamp beside the desk to change the theme, or pick a spot to explore.</p>
           <nav aria-label="Workshop shortcuts">
+            <button type="button" className="btn" onClick={() => {
+              setOpen(false);
+              bootComputer("flappy-pip");
+            }}>Play Flappy Pip</button>
             {destinations.map(([id, label]) => (
               <button type="button" key={id} className="btn" onClick={() => {
                 activate(id);

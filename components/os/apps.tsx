@@ -67,6 +67,7 @@ export function Readme({ ctx }: { ctx: Ctx }) {
         <button className="btn" onClick={() => ctx.open("ida")}>IDA</button>
         <button className="btn" onClick={() => ctx.open("about")}>ABOUT</button>
         <button className="btn" onClick={() => ctx.open("terminal")}>TERMINAL</button>
+        <button className="btn" onClick={() => ctx.open("flappy-pip")}>FLAPPY PIP</button>
       </div>
       <p className="dim">TIP: type &quot;help&quot; in the terminal. Open Pip for help exploring. Shut down from the ChrisOS menu to return to the room.</p>
     </div>
@@ -389,7 +390,7 @@ export function Contact() {
 /* Terminal                                                               */
 /* ------------------------------------------------------------------ */
 
-const APPS: AppId[] = ["projects", "ida", "stack", "about", "timeline", "contact", "monitor", "readme"];
+const APPS: AppId[] = ["projects", "ida", "stack", "about", "timeline", "contact", "monitor", "readme", "flappy-pip"];
 
 // A small working shell for poking around the portfolio
 export function Terminal({ ctx }: { ctx: Ctx }) {

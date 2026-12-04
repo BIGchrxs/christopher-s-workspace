@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { animate } from "animejs";
 import { person, projects } from "@/lib/content";
 import { getState, setState, useStore, type AppId } from "@/lib/state";
+import FlappyPip from "./FlappyPip";
 import { toggleLight } from "@/lib/light";
 import { PixelIcon, type IconName } from "./icons";
 import { Readme, Projects, Project, Ida, Stack, About, Timeline, Contact, Interests, Terminal, Monitor, Trash, type Ctx } from "./apps";
@@ -11,6 +12,7 @@ import { Readme, Projects, Project, Ida, Stack, About, Timeline, Contact, Intere
 type Win = { key: string; app: AppId; data?: number; x: number; y: number; z: number };
 
 const META: Record<AppId, { title: string; icon: IconName; w: number }> = {
+  "flappy-pip": { title: "FLAPPY PIP", icon: "ghost", w: 456 },
   interests: { title: "HOBBIES & INTERESTS", icon: "card", w: 380 },
   pip: { title: "PIP ASSISTANT", icon: "ghost", w: 360 },
   readme: { title: "README.TXT", icon: "doc", w: 440 },
@@ -34,6 +36,7 @@ const DESK_LEFT: [AppId, string][] = [
   ["timeline", "TIMELINE"],
 ];
 const DESK_RIGHT: [AppId, string][] = [
+  ["flappy-pip", "FLAPPY PIP"],
   ["terminal", "TERMINAL"],
   ["monitor", "MONITOR"],
   ["contact", "CONTACT"],
@@ -46,13 +49,19 @@ const BIOS = ["CHRIS-BIOS V2.6  (C) 2026 CHRISTOPHER'S WORKSHOP", "CPU: CAFFEINE
 // Renders an app's contents
 function AppBody({ win, ctx }: { win: Win; ctx: Ctx }) {
   switch (win.app) {
+    case "flappy-pip":
+      return <FlappyPip />;
     case "interests":
       return <Interests />;
     case "pip":
       return (
         <div className="app">
-          <p>Hi, I&apos;m Pip. What would you like to explore?</p>
+          <div className="pip-intro">
+            <span className="pip-figure" aria-hidden="true"><img src="/brand/pip-body.png" width="56" height="56" alt="" /></span>
+            <p>Hi, I&apos;m Pip, Nimbrial&apos;s assistant. I can show you around or take you through the workshop in Flappy Pip.</p>
+          </div>
           <div className="pip-links">
+            <button className="btn fill" onClick={() => ctx.open("flappy-pip")}>Play Flappy Pip</button>
             <button className="btn" onClick={() => ctx.open("projects")}>Browse projects</button>
             <button className="btn" onClick={() => ctx.open("about")}>About Christopher</button>
             <button className="btn" onClick={() => ctx.open("contact")}>Get in touch</button>
